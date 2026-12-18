@@ -170,7 +170,15 @@ def main():
         mz = re.fullmatch(r"\s*z([\d.]+)\s*([+-]\s*[\d.]+)?\s*", str(v))
         if mz:  # "z47.5" = chwila 47,5 s nagrania źródłowego
             t = ze_zrodla(float(mz.group(1)))
-            if t is None: raise SystemExit(f"Czas {v} wypada w wyciętym fragmencie")
+            if t is None:  # chwila w wyciętym fragmencie: przesuń na najbliższy zachowany moment (np. po poprawce od AI)
+                t_src = float(mz.group(1)); best = None
+                for k, u in enumerate(ujecia):
+                    od, tp = u.get("od", 0), float(u.get("tempo", 1.0)); do = od + u["_d"] * tp
+                    for zr, wr in ((od, starty[k]), (do, starty[k] + u["_d"])):
+                        if best is None or abs(zr - t_src) < best[0]: best = (abs(zr - t_src), wr, zr)
+                if best is None: raise SystemExit(f"Czas {v} wypada w wyciętym fragmencie")
+                print(f"Uwaga: czas {v} wypada w wyciętym fragmencie, przesuwam na z{best[2]:.2f}")
+                t = best[1]
             return t + (float(mz.group(2).replace(" ", "")) if mz.group(2) else 0)
         m = re.fullmatch(r"\s*(u(\d+)|koniec)\s*([+-]\s*[\d.]+)?\s*", str(v))
         if not m: raise SystemExit(f"Nieczytelny czas: {v}")
