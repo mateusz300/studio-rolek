@@ -62,6 +62,9 @@ window.przygotuj = async function (cfg) {
   map = new maplibregl.Map({ container: "mapa", style: C.styl_url, center: C.srodek, zoom: C.zoom_od,
     interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true, pixelRatio: 1, maxPitch: 70 });
   await new Promise((ok, zle) => { map.once("load", ok); map.once("error", e => zle(new Error(String(e.error?.message || e)))); });
+  // Nazwy po polsku (OpenFreeMap domyślnie pokazuje część nazw po angielsku, np. „Warsaw”).
+  for (const l of map.getStyle().layers) if (l.type === "symbol" && map.getLayoutProperty(l.id, "text-field"))
+    map.setLayoutProperty(l.id, "text-field", ["coalesce", ["get", "name:pl"], ["get", "name"]]);
   // Tytuł, karty punktów, napis PRZYKŁAD, atrybucja (wymagana licencją OpenStreetMap).
   const h = document.getElementById("html");
   if (C.tytul || C.nad) h.insertAdjacentHTML("beforeend", `<div class="tytul" id="tytul"><div class="nad">${C.nad || ""}</div><div class="glowny">${C.tytul || ""}</div></div>`);
