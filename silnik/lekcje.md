@@ -8,3 +8,4 @@ Każda uwaga do gotowej rolki: sekunda + co zmienić + dlaczego. Claude dopisuje
 - Tekst trzymaj w bezpiecznej strefie: 220 px od góry, 480 px od dołu, 160 px od prawej krawędzi (przyciski Instagrama i TikToka).
 - Jeśli materiał jest już pocięty do rytmu muzyki, nie dodawaj przejść, bo rozjadą się z bitem. Plansze ustawiaj na cięciach.
 - Napis na jasnej ścianie zawsze ma ciemne tło (pasek lub winietę), sam cień nie wystarcza.
+- Przykładowe liczby z wzorów (cena, metraż, pokoje) nigdy nie trafiają do rolki pokazywanej Mateuszowi. Bez prawdziwych liczb zapytaj albo pomiń planszę z ceną.
