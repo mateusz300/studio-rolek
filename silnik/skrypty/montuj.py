@@ -92,7 +92,15 @@ def sdr(plik):
             try:
                 lut = lut_hdr(tr)
                 # ścieżka względna: ffmpeg w folderze modele/ (bez kłopotów z "C:" w filtrach na Windows)
-                uruchom(["ffmpeg", "-v", "error", "-y", "-i", str(plik), "-map", "0:v:0", "-map", "0:a?", "-vf", f"lut3d=file={lut.name}",
+                # Rolka ma 1080x1920 i 30 kl./s, więc kopia nie potrzebuje 4K/60: krótszy bok do 1350 px (zapas na zbliżenia)
+                # i maks. 30 kl./s. Przy nagraniach 4K60 to kilka razy szybciej.
+                fr = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", str(plik)],
+                                    capture_output=True, text=True).stdout.strip()
+                try: kl = eval(fr, {"__builtins__": {}}) if fr else 30
+                except Exception: kl = 30
+                vf = ("scale=w='if(gt(iw,ih),-2,min(iw,1350))':h='if(gt(iw,ih),min(ih,1350),-2)':flags=bicubic,"
+                      + ("fps=30," if kl > 31 else "") + f"lut3d=file={lut.name}")
+                uruchom(["ffmpeg", "-v", "error", "-y", "-i", str(plik), "-map", "0:v:0", "-map", "0:a?", "-vf", vf,
                          "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                          "-c:a", "copy", str(tmp)], cwd=lut.parent)
                 os.replace(tmp, kopia)  # dopiero cały plik dostaje nazwę .sdr.mp4
