@@ -1,0 +1,16 @@
+{
+  "_opis": "Wariant A: Mateusz w kadrze. Najpierw tnij_cisze.py i transkrybuj.py, potem ten plik. Liczby do podmiany.",
+  "typ": "kamera",
+  "ujecia": [ { "plik": "pociete.mp4" } ],
+  "dzwiek": { "glosnosc_ujec": 1.0, "muzyka": "podklad.mp3", "glosnosc_muzyki": 0.12, "efekty": true },
+  "napisy": { "plik": "slowa.json" },
+  "styl_napisow": { "top": 1060, "max_slow": 3 },
+  "elementy": [
+    { "typ": "znak", "od": 0, "do": "koniec-3" },
+    { "typ": "hook", "od": 0, "do": 2.2, "tekst": "Taras *40 m²* na Mokotowie" },
+    { "typ": "parametry", "od": 6, "do": 10, "karty": [ { "wartosc": "58 m²", "etykieta": "metraż" }, { "wartosc": "3", "etykieta": "pokoje" } ] },
+    { "typ": "cena", "od": 14, "do": 18, "kwota": 999000 },
+    { "typ": "cta", "od": "koniec-3", "do": "koniec", "tekst": "Napisz *OFERTA*", "podtekst": "Wyślę plan i szczegóły" }
+  ],
+  "wyjscie": "rolka_kamera.mp4"
+}

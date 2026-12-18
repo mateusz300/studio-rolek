@@ -1,0 +1,210 @@
+[
+ {
+  "plik": "nagranie.mp4",
+  "od": 34.79,
+  "do": 38.53,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ]
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 38.53,
+  "do": 40.74,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 40.74,
+  "do": 42.7,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 43.3,
+  "do": 45.71,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 45.71,
+  "do": 49.4,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 49.4,
+  "do": 51.22,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 51.22,
+  "do": 53.73,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 53.73,
+  "do": 56.72,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 56.72,
+  "do": 58.03,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 58.03,
+  "do": 61.18,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 65.8,
+  "do": 68.72,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 68.72,
+  "do": 71.21,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 71.21,
+  "do": 73.74,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 73.74,
+  "do": 76.76,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 84.89,
+  "do": 87.01,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 87.01,
+  "do": 89.35,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 89.35,
+  "do": 92.06,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 92.48,
+  "do": 95.33,
+  "zoom": 1.16,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ },
+ {
+  "plik": "nagranie.mp4",
+  "od": 95.33,
+  "do": 98.85,
+  "zoom": 1.0,
+  "srodek": [
+   0.5,
+   0.36
+  ],
+  "przejscie": "ciecie"
+ }
+]

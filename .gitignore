@@ -1,0 +1,7 @@
+node_modules/
+*.sdr.mp4
+*_podglad/
+*_kontrola.jpg
+silnik/przyklady/**/*.mp4
+__pycache__/
+.venv/

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Nakładki rolki</title>
+<style>
+  /* Czcionki lokalne (OFL): Montserrat na nagłówki i liczby, Inter na tekst i napisy */
+  @font-face { font-family: "Montserrat"; font-weight: 800; src: url(fonty/montserrat-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Montserrat"; font-weight: 800; src: url(fonty/montserrat-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Montserrat"; font-weight: 700; src: url(fonty/montserrat-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Montserrat"; font-weight: 700; src: url(fonty/montserrat-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2191, U+2193; }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url(fonty/inter-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url(fonty/inter-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2191, U+2193; }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url(fonty/inter-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url(fonty/inter-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2191, U+2193; }
+  @font-face { font-family: "Inter"; font-weight: 800; src: url(fonty/inter-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter"; font-weight: 800; src: url(fonty/inter-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2191, U+2193; }
+
+  @font-face { font-family: "Anton"; font-weight: 400; font-style: normal; src: url(fonty/anton-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Anton"; font-weight: 400; font-style: normal; src: url(fonty/anton-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 800; font-style: normal; src: url(fonty/bricolage-grotesque-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 800; font-style: normal; src: url(fonty/bricolage-grotesque-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 600; font-style: normal; src: url(fonty/bricolage-grotesque-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 600; font-style: normal; src: url(fonty/bricolage-grotesque-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Instrument Serif"; font-weight: 400; font-style: italic; src: url(fonty/instrument-serif-latin-400-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Instrument Serif"; font-weight: 400; font-style: italic; src: url(fonty/instrument-serif-latin-ext-400-italic.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Unbounded"; font-weight: 800; font-style: normal; src: url(fonty/unbounded-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Unbounded"; font-weight: 800; font-style: normal; src: url(fonty/unbounded-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Unbounded"; font-weight: 600; font-style: normal; src: url(fonty/unbounded-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Unbounded"; font-weight: 600; font-style: normal; src: url(fonty/unbounded-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter Tight"; font-weight: 800; font-style: normal; src: url(fonty/inter-tight-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter Tight"; font-weight: 800; font-style: normal; src: url(fonty/inter-tight-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter Tight"; font-weight: 600; font-style: normal; src: url(fonty/inter-tight-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter Tight"; font-weight: 600; font-style: normal; src: url(fonty/inter-tight-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Manrope"; font-weight: 700; font-style: normal; src: url(fonty/manrope-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Manrope"; font-weight: 700; font-style: normal; src: url(fonty/manrope-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Manrope"; font-weight: 600; font-style: normal; src: url(fonty/manrope-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Manrope"; font-weight: 600; font-style: normal; src: url(fonty/manrope-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+  :root { --akcent: #C8A46A; --ciemny: #1C1C1A; --jasny: #F6F1E9;
+    /* zestaw czcionek (podmieniany z marka.json -> "czcionki") */
+    --f-nag: "Montserrat"; --w-nag: 800; --tt-nag: none; --ls-nag: -.01em;
+    --f-tekst: "Inter"; --w-tekst: 600;
+    --f-nap: "Montserrat"; --w-nap: 800; --tt-nap: none;
+    --f-ak: inherit; --s-ak: normal; --w-ak: inherit; }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  #scena { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: var(--f-tekst), sans-serif; color: var(--jasny); }
+  .el { position: absolute; opacity: 0; will-change: transform, opacity; }
+
+  /* Bezpieczna strefa 9:16 (Instagram/TikTok): góra 220 px, dół 480 px, prawa 160 px wolne */
+  .podglad-strefy #scena::after { content: ""; position: absolute; left: 70px; top: 220px; width: 850px; height: 1220px; outline: 3px dashed rgba(255,0,0,.6); }
+
+  /* Cień pod tekstem na górze i na dole, żeby napisy czytały się na jasnych wnętrzach */
+  .winieta { left: 0; width: 1080px; height: 760px; pointer-events: none; }
+  .winieta.gora { top: 0; background: linear-gradient(to bottom, rgba(20,20,18,.62), rgba(20,20,18,0)); }
+  .winieta.dol { bottom: 0; background: linear-gradient(to top, rgba(20,20,18,.55), rgba(20,20,18,0)); }
+
+  .znak { left: 70px; top: 232px; font: var(--w-nag) 28px var(--f-nag); text-transform: var(--tt-nag); letter-spacing: .14em; text-transform: uppercase; display: flex; align-items: center; gap: 16px; background: rgba(28,28,26,.72); padding: 14px 24px 14px 20px; }
+  .znak i { display: block; width: 44px; height: 4px; background: var(--akcent); }
+  .znak img { height: 56px; }
+
+  .hook { left: 70px; top: 340px; width: 850px; }
+  .hook .tytul { font: var(--w-nag) 96px/1.04 var(--f-nag); text-transform: var(--tt-nag); letter-spacing: -.01em; text-shadow: 0 4px 30px rgba(0,0,0,.35); }
+  .hook .tytul span { display: inline-block; }
+  .hook .tytul .ak, .hook .tytul span.ak { color: var(--akcent); }
+  .hook .pasek { height: 10px; background: var(--akcent); margin-top: 30px; transform-origin: left; }
+  .hook .pod { font: var(--w-tekst) 40px/1.3 var(--f-tekst); margin-top: 26px; text-shadow: 0 2px 16px rgba(0,0,0,.5); }
+
+  .etykieta { left: 70px; top: 1250px; display: flex; align-items: stretch; box-shadow: 0 18px 50px rgba(0,0,0,.28); }
+  .etykieta .bok { width: 14px; background: var(--akcent); }
+  .etykieta .tresc { background: var(--jasny); color: var(--ciemny); padding: 22px 36px 24px 28px; }
+  .etykieta .t1 { font: var(--w-nag) 50px/1.1 var(--f-nag); text-transform: var(--tt-nag); }
+  .etykieta .t2 { font: var(--w-tekst) 32px/1.3 var(--f-tekst); color: #6B6457; margin-top: 6px; }
+
+  .parametry { left: 70px; top: 560px; display: flex; flex-direction: column; gap: 22px; }
+  .karta { background: rgba(28,28,26,.82); border-left: 10px solid var(--akcent); padding: 22px 40px 24px 30px; min-width: 420px; opacity: 0; backdrop-filter: blur(6px); }
+  .karta .w { font: var(--w-nag) 76px/1 var(--f-nag); text-transform: var(--tt-nag); }
+  .karta .e { font: var(--w-tekst) 30px/1.2 var(--f-tekst); color: #D9D0C1; margin-top: 8px; text-transform: uppercase; letter-spacing: .08em; }
+
+  .cena { left: 70px; top: 700px; width: 850px; text-align: left; }
+  .cena .e { display: inline-block; font: var(--w-tekst) 36px var(--f-tekst); text-transform: uppercase; letter-spacing: .12em; color: var(--jasny); background: rgba(28,28,26,.8); padding: 10px 22px; }
+  .cena .kw { display: inline-block; margin-top: 14px; background: var(--akcent); color: var(--ciemny); font: var(--w-nag) 128px/1 var(--f-nag); text-transform: var(--tt-nag); padding: 26px 40px 30px; white-space: nowrap; letter-spacing: -.02em; box-shadow: 0 24px 60px rgba(0,0,0,.3); }
+  .cena .dop { display: inline-block; font: var(--w-tekst) 36px/1.3 var(--f-tekst); margin-top: 18px; background: rgba(28,28,26,.8); padding: 10px 22px; }
+
+  .cta { left: 0; top: 0; width: 1080px; height: 1920px; background: rgba(22,22,20,.78); }
+  .cta .box { position: absolute; left: 70px; top: 560px; width: 850px; }
+  .cta .t1 { font: var(--w-nag) 110px/1.02 var(--f-nag); text-transform: var(--tt-nag); }
+  .cta .t1 .ak { color: var(--akcent); }
+  .cta .t2 { font: var(--w-tekst) 44px/1.3 var(--f-tekst); margin-top: 34px; color: #E9E1D3; }
+  .cta .kontakt { font: var(--w-nag) 40px var(--f-nag); text-transform: var(--tt-nag); margin-top: 70px; letter-spacing: .06em; display: flex; align-items: center; gap: 18px; }
+  .cta .kontakt i { display: block; width: 60px; height: 6px; background: var(--akcent); }
+  .cta .strz { position: absolute; left: 70px; top: 1250px; width: 0; height: 0; border-left: 46px solid transparent; border-right: 46px solid transparent; border-top: 56px solid var(--akcent); }
+
+  .napisy { left: 70px; top: 1060px; width: 850px; text-align: center; font: var(--w-nap) 76px/1.18 var(--f-nap); text-transform: var(--tt-nap); }
+  .napisy span { display: inline-block; margin: 0 .14em; color: #FFFFFF; paint-order: stroke fill; -webkit-text-stroke: 12px rgba(20,20,18,.92); }
+  .napisy span.teraz { color: var(--akcent); }
+
+  .postep { left: 0; top: 0; width: 1080px; height: 12px; background: rgba(255,255,255,.18); }
+  .postep i { display: block; height: 100%; background: var(--akcent); transform-origin: left; }
+
+  .slowo { left: 70px; top: 400px; width: 850px; text-align: center; }
+  .slowo .w { display: inline-block; font: var(--w-nag) 150px/1 var(--f-nag); text-transform: var(--tt-nag); color: var(--ciemny); background: var(--akcent); padding: 24px 44px 30px; letter-spacing: -.02em; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+  .slowo .p { font: var(--w-nag) 44px/1.2 var(--f-nag); text-transform: var(--tt-nag); margin-top: 26px; color: #fff; -webkit-text-stroke: 8px rgba(20,20,18,.9); paint-order: stroke fill; text-transform: uppercase; letter-spacing: .06em; }
+
+  .lista { left: 70px; top: 330px; width: 850px; }
+  .lista .tyt { display: inline-block; font: var(--w-nag) 46px var(--f-nag); text-transform: var(--tt-nag); text-transform: uppercase; letter-spacing: .08em; background: var(--akcent); color: var(--ciemny); padding: 12px 24px; margin-bottom: 18px; }
+  .lista .poz { display: flex; align-items: center; gap: 22px; background: rgba(28,28,26,.86); margin-top: 14px; padding: 20px 28px; opacity: 0; }
+  .lista .nr { flex: none; width: 70px; height: 70px; display: grid; place-items: center; background: var(--akcent); color: var(--ciemny); font: var(--w-nag) 44px var(--f-nag); text-transform: var(--tt-nag); }
+  .lista .tx { font: var(--w-nag) 46px/1.15 var(--f-nag); text-transform: var(--tt-nag); }
+  .lista .poz.zgaszona { opacity: .45 !important; }
+
+  .napisy span.wyr { color: var(--akcent); }
+  b.ak, .ak { color: var(--akcent); font-family: var(--f-ak); font-style: var(--s-ak); font-weight: var(--w-ak); text-transform: none; }
+  .etykieta b.ak, .cena .kw b.ak { color: inherit; }
+  .napisy.ramka span.teraz { color: var(--ciemny); -webkit-text-stroke: 0; background: var(--akcent); border-radius: 10px; padding: 0 .12em; }
+
+  .napisy span.wyr { font-family: var(--f-ak); font-style: var(--s-ak); }
+  svg.ik { width: 100%; height: 100%; display: block; }
+  .lista .nr svg { width: 46px; height: 46px; }
+  .etykieta .ikb { width: 96px; display: grid; place-items: center; background: var(--ciemny); color: var(--akcent); }
+  .etykieta .ikb svg { width: 54px; height: 54px; }
+
+  .naklejka { left: 600px; top: 420px; width: 300px; display: flex; flex-direction: column; align-items: center; }
+  .naklejka .kolo { width: 210px; height: 210px; border-radius: 50%; background: var(--akcent); color: var(--ciemny); display: grid; place-items: center; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .naklejka .kolo svg { width: 110px; height: 110px; stroke-width: 2.2; }
+  .naklejka .tx { margin-top: 18px; background: var(--ciemny); color: var(--jasny); font: var(--w-nag) 36px/1.15 var(--f-nag); text-transform: var(--tt-nag); padding: 10px 20px; text-align: center; }
+  .naklejka.przekreslona .kolo::after { content: ""; position: absolute; width: 230px; height: 14px; background: #E5484D; transform: rotate(-40deg); border-radius: 7px; }
+  .naklejka .kolo { position: relative; }
+
+  .duzy { left: 0; top: 260px; width: 1080px; text-align: center; }
+  .duzy .w { font: var(--w-nag) 230px/0.9 var(--f-nag); text-transform: uppercase; letter-spacing: -.03em; color: var(--jasny); }
+  .duzy .w.ak2 { color: var(--akcent); }
+
+  .duzy .nad { font: 400 64px/1 "Instrument Serif"; font-style: italic; color: var(--jasny); margin-bottom: 6px; text-shadow: 0 2px 18px rgba(0,0,0,.35); }
+  .duzy .w { color: var(--akcent); }
+  .duzy .w.jasna { color: var(--jasny); }
+
+  .karta_info { left: 120px; top: 520px; background: #FBF8F3; color: #1C1C1A; border-radius: 30px; padding: 30px 38px 32px; box-shadow: 0 30px 70px rgba(0,0,0,.35); max-width: 640px; display: flex; gap: 26px; align-items: center; }
+  .karta_info .ik2 { flex: none; width: 92px; height: 92px; border-radius: 22px; background: var(--akcent); color: var(--ciemny); display: grid; place-items: center; }
+  .karta_info .ik2 svg { width: 54px; height: 54px; }
+  .karta_info .t1 { font: var(--w-nag) 50px/1.05 var(--f-nag); text-transform: var(--tt-nag); }
+  .karta_info .t2 { font: 400 40px/1.15 "Instrument Serif"; font-style: italic; color: #5C564C; margin-top: 6px; }
+
+  .szukaj { left: 90px; top: 360px; width: 820px; height: 112px; background: #FFFFFF; border-radius: 56px; box-shadow: 0 24px 60px rgba(0,0,0,.3); display: flex; align-items: center; gap: 24px; padding: 0 40px; box-sizing: border-box; color: #1C1C1A; }
+  .szukaj .lupa { width: 46px; height: 46px; flex: none; color: #6B6457; }
+  .szukaj .tx { font: 600 40px "Inter Tight"; white-space: nowrap; overflow: hidden; }
+  .szukaj .kur { display: inline-block; width: 3px; height: 46px; background: #1C1C1A; vertical-align: middle; margin-left: 3px; }
+
+  .napisy.minimal span { -webkit-text-stroke: 0; text-shadow: 0 3px 14px rgba(0,0,0,.55), 0 1px 3px rgba(0,0,0,.6); }
+  .napisy.minimal span.teraz { color: #fff; }
+  .napisy.minimal span.wyr { color: var(--akcent); }
+
+  .cena .kw, .naklejka .tx, .karty .w, .karta .w { text-transform: none !important; }
+  .duzy .w { text-shadow: 0 6px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+<div id="scena"></div>
+<script>
+/*
+  Silnik nakładek. Strona dostaje oś czasu (window.OS_CZASU) i rysuje stan dla dowolnej chwili t
+  przez window.pokazChwile(t). Renderer (skrypty/render_nakladki.mjs) robi zrzut każdej klatki
+  z przezroczystym tłem, a ffmpeg nakłada je na nagranie. Wszystko zależy tylko od t, więc render
+  jest powtarzalny klatka w klatkę.
+*/
+const ogr = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeOut = x => 1 - Math.pow(1 - ogr(x), 3);
+const easeBack = x => { x = ogr(x); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const tysiace = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+// *tekst* w gwiazdkach = słowo w kolorze akcentu
+const akcenty = s => esc(s).replace(/\*([^*]+)\*/g, '<b class="ak" style="font-weight:inherit">$1</b>');
+
+const scena = document.getElementById("scena");
+const elementy = [];
+
+function wejscie(el, t, czasWe = 0.45, czasWy = 0.35) {
+  const pIn = easeOut((t - el.od) / czasWe);
+  const pOut = easeOut((el.do - t) / czasWy);
+  const widoczny = t >= el.od && t < el.do;
+  return { pIn, pOut, widoczny, p: Math.min(pIn, pOut) };
+}
+
+const TYPY = {
+  winieta(el) {
+    const d = document.createElement("div");
+    d.className = "el winieta " + (el.pozycja || "gora");
+    return { d, rysuj(t) { const s = wejscie(el, t, 0.5, 0.5); d.style.opacity = s.widoczny ? s.p * (el.sila ?? 1) : 0; } };
+  },
+  znak(el, M) {
+    const d = document.createElement("div");
+    d.className = "el znak";
+    d.innerHTML = M.logo ? `<img src="${esc(M.logo)}">` : `<i></i><span>${esc(M.nazwa || "")}</span>`;
+    return { d, rysuj(t) { const s = wejscie(el, t, 0.6, 0.4); d.style.opacity = s.widoczny ? s.p : 0; d.style.transform = `translateX(${(1 - s.pIn) * -30}px)`; } };
+  },
+  hook(el) {
+    const d = document.createElement("div");
+    d.className = "el hook";
+    let wAkc = false;
+    const slowa = String(el.tekst).split(/\s+/).map(w => { const start = wAkc || w.startsWith("*"); if (w.startsWith("*")) wAkc = true; if (w.endsWith("*")) wAkc = false; return { w: w.replace(/\*/g, ""), ak: start }; });
+    d.innerHTML = `<div class="tytul">${slowa.map(x => `<span${x.ak ? ' class="ak"' : ""}>${esc(x.w)}</span>`).join(" ")}</div><div class="pasek"></div>` + (el.podtekst ? `<div class="pod">${akcenty(el.podtekst)}</div>` : "");
+    const spans = [...d.querySelectorAll(".tytul span")], pasek = d.querySelector(".pasek"), pod = d.querySelector(".pod");
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.4, 0.35);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      d.style.transform = `translateY(${(1 - s.pOut) * -40}px)`;
+      spans.forEach((sp, i) => { const p = easeBack((t - el.od - i * 0.09) / 0.42); sp.style.opacity = ogr(p * 1.4); sp.style.transform = `translateY(${(1 - p) * 70}px)`; });
+      pasek.style.transform = `scaleX(${easeOut((t - el.od - spans.length * 0.09) / 0.5) * 0.45})`;
+      if (pod) { const p = easeOut((t - el.od - spans.length * 0.09 - 0.15) / 0.45); pod.style.opacity = p; pod.style.transform = `translateY(${(1 - p) * 24}px)`; }
+    } };
+  },
+  etykieta(el) {
+    const d = document.createElement("div");
+    d.className = "el etykieta";
+    d.innerHTML = `<div class="bok"></div>${el.ikona_svg ? `<div class="ikb">${el.ikona_svg}</div>` : ""}<div class="tresc"><div class="t1">${akcenty(el.tekst)}</div>${el.opis ? `<div class="t2">${akcenty(el.opis)}</div>` : ""}</div>`;
+    const tresc = d.querySelector(".tresc");
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.5, 0.35);
+      d.style.opacity = s.widoczny ? 1 : 0;
+      d.style.transform = `translateX(${(1 - s.pIn) * -980 + (1 - s.pOut) * -980}px)`;
+      tresc.style.clipPath = `inset(0 ${(1 - easeOut((t - el.od - 0.12) / 0.45)) * 100}% 0 0)`;
+    } };
+  },
+  parametry(el) {
+    const d = document.createElement("div");
+    d.className = "el parametry";
+    d.innerHTML = el.karty.map(k => `<div class="karta"><div class="w">${akcenty(k.wartosc)}</div><div class="e">${esc(k.etykieta)}</div></div>`).join("");
+    const karty = [...d.children];
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.4, 0.35);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      karty.forEach((k, i) => { const p = easeBack((t - el.od - i * (el.odstep ?? 0.45)) / 0.5); k.style.opacity = ogr(p * 1.5); k.style.transform = `translateX(${(1 - p) * -140}px)`; });
+    } };
+  },
+  cena(el) {
+    const d = document.createElement("div");
+    d.className = "el cena";
+    d.innerHTML = `<div class="e">${esc(el.etykieta || "Cena")}</div><div class="kw"></div>` + (el.dopisek ? `<div class="dop">${akcenty(el.dopisek)}</div>` : "");
+    const kw = d.querySelector(".kw"), dop = d.querySelector(".dop");
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.4, 0.35);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      const pb = easeBack((t - el.od) / 0.5);
+      kw.style.transform = `scale(${0.6 + 0.4 * pb})`; kw.style.transformOrigin = "left center";
+      const licz = easeOut((t - el.od) / (el.czas_licznika ?? 1.3));
+      kw.textContent = `${tysiace(el.kwota * licz)} ${el.waluta || "zł"}`;
+      if (dop) { const p = easeOut((t - el.od - 0.9) / 0.45); dop.style.opacity = p; dop.style.transform = `translateY(${(1 - p) * 20}px)`; }
+    } };
+  },
+  cta(el, M) {
+    const d = document.createElement("div");
+    d.className = "el cta";
+    d.innerHTML = `<div class="box"><div class="t1">${akcenty(el.tekst)}</div>${el.podtekst ? `<div class="t2">${akcenty(el.podtekst)}</div>` : ""}<div class="kontakt"><i></i><span>${esc(el.kontakt || M.nazwa || "")}</span></div></div><div class="strz"></div>`;
+    const box = d.querySelector(".box"), strz = d.querySelector(".strz");
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.5, 0.3);
+      d.style.opacity = s.widoczny ? s.p : 0;
+      const p = easeBack((t - el.od - 0.1) / 0.55);
+      box.style.transform = `translateY(${(1 - p) * 90}px)`; box.style.opacity = ogr(p * 1.3);
+      strz.style.opacity = easeOut((t - el.od - 0.7) / 0.3);
+      strz.style.transform = `translateY(${Math.abs(Math.sin((t - el.od) * 4)) * 26}px)`;
+    } };
+  },
+  naklejka(el) {
+    const d = document.createElement("div");
+    d.className = "el naklejka" + (el.przekreslona ? " przekreslona" : "");
+    if (el.x != null) d.style.left = el.x + "px";
+    d.innerHTML = `<div class="kolo">${el.ikona_svg || ""}</div>` + (el.tekst ? `<div class="tx">${akcenty(el.tekst)}</div>` : "");
+    const kolo = d.querySelector(".kolo"), tx = d.querySelector(".tx");
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.35, 0.3);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      const p = easeBack((t - el.od) / 0.45);
+      const kol = Math.sin((t - el.od) * 2.2) * 3;
+      kolo.style.transform = `scale(${p * (1 - (1 - s.pOut) * 0.4)}) rotate(${(1 - p) * -40 + kol}deg)`;
+      if (tx) { const q = easeOut((t - el.od - 0.2) / 0.35); tx.style.opacity = q; tx.style.transform = `translateY(${(1 - q) * 24}px)`; }
+    } };
+  },
+  duzy(el) {
+    const d = document.createElement("div");
+    d.className = "el duzy";
+    const linie = String(el.tekst).split("|");
+    d.innerHTML = (el.nad ? `<div class="nad">${esc(el.nad)}</div>` : "") + linie.map((l, i) => `<div class="w${(el.jasne_linie || []).includes(i) ? " jasna" : ""}">${esc(l)}</div>`).join("");
+    if (el.rozmiar) d.querySelectorAll(".w").forEach(w => w.style.fontSize = el.rozmiar + "px");
+    const ws = [...d.children];
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.4, 0.35);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      ws.forEach((w, i) => { const p = easeOut((t - el.od - i * 0.12) / 0.55); w.style.opacity = p; w.style.transform = `translateY(${(1 - p) * 120}px) scale(${0.9 + 0.1 * p})`; });
+    } };
+  },
+  karta_info(el) {
+    const d = document.createElement("div");
+    d.className = "el karta_info";
+    if (el.x != null) d.style.left = el.x + "px";
+    d.innerHTML = (el.ikona_svg ? `<div class="ik2">${el.ikona_svg}</div>` : "") + `<div><div class="t1">${akcenty(el.tytul)}</div>${el.opis ? `<div class="t2">${esc(el.opis)}</div>` : ""}</div>`;
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.4, 0.3);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      const p = easeBack((t - el.od) / 0.5);
+      const unos = Math.sin((t - el.od) * 1.6) * 6;
+      d.style.transform = `translateY(${(1 - p) * 160 + unos}px) rotate(${(el.obrot ?? -4) * p + (1 - p) * 12}deg) scale(${0.8 + 0.2 * p})`;
+    } };
+  },
+  wyszukiwarka(el) {
+    const d = document.createElement("div");
+    d.className = "el szukaj";
+    d.innerHTML = `<div class="lupa"><svg class="ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></div><div class="tx"><span></span><i class="kur"></i></div>`;
+    const sp = d.querySelector(".tx span"), kur = d.querySelector(".kur");
+    const tekst = String(el.tekst), tempo = el.znakow_na_s ?? 22;
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.35, 0.3);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      d.style.transform = `translateY(${(1 - easeBack((t - el.od) / 0.45)) * -80}px)`;
+      sp.textContent = tekst.slice(0, Math.max(0, Math.floor((t - el.od - 0.35) * tempo)));
+      kur.style.opacity = Math.floor(t * 2.4) % 2 ? 0 : 1;
+    } };
+  },
+  pasek_postepu(el) {
+    const d = document.createElement("div");
+    d.className = "el postep"; d.innerHTML = "<i></i>";
+    const i = d.firstChild;
+    return { d, rysuj(t) { const w = t >= el.od && t < el.do; d.style.opacity = w ? 1 : 0; i.style.transform = `scaleX(${ogr((t - el.od) / (el.do - el.od))})`; } };
+  },
+  slowo(el) {
+    const d = document.createElement("div");
+    d.className = "el slowo";
+    if (el.top) d.style.top = el.top + "px";
+    d.innerHTML = `<div class="w">${esc(el.tekst)}</div>` + (el.podpis ? `<div class="p">${esc(el.podpis)}</div>` : "");
+    const w = d.querySelector(".w"), pp = d.querySelector(".p");
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.3, 0.25);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      const p = easeBack((t - el.od) / 0.35);
+      const drg = t - el.od < 0.35 ? Math.sin((t - el.od) * 70) * 10 * (1 - (t - el.od) / 0.35) : 0;
+      w.style.transform = `scale(${0.4 + 0.6 * p}) rotate(${(el.obrot ?? -3) + drg * 0.3}deg)`;
+      if (pp) { const q = easeOut((t - el.od - 0.25) / 0.3); pp.style.opacity = q; pp.style.transform = `translateY(${(1 - q) * 20}px)`; }
+    } };
+  },
+  lista(el) {
+    const d = document.createElement("div");
+    d.className = "el lista";
+    d.innerHTML = (el.tytul ? `<div class="tyt">${esc(el.tytul)}</div>` : "") + el.punkty.map((p, i) => `<div class="poz"><div class="nr">${p.ikona_svg || i + 1}</div><div class="tx">${akcenty(p.tekst ?? p)}</div></div>`).join("");
+    const poz = [...d.querySelectorAll(".poz")];
+    const czasy = el.punkty.map((p, i) => typeof p === "object" && p.od != null ? p.od : el.od + i * 0.6);
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.3, 0.3);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      poz.forEach((k, i) => {
+        const p = easeBack((t - czasy[i]) / 0.45);
+        k.style.opacity = ogr(p * 1.4); k.style.transform = `translateX(${(1 - p) * -160}px)`;
+        k.classList.toggle("zgaszona", !!el.podswietl_aktualny && i < poz.length - 1 && t >= czasy[i + 1]);
+      });
+    } };
+  },
+};
+
+// Napisy słowo po słowie z transkrypcji: [{slowo, od, do}]
+function grupujNapisy(slowa, maxSlow = 3, maxZnakow = 18, przerwa = 0.45) {
+  const grupy = []; let g = [];
+  for (const w of slowa) {
+    const dl = g.map(x => x.slowo).join(" ").length + w.slowo.length + 1;
+    const pauza = g.length && w.od - g[g.length - 1].do > przerwa;
+    if (g.length && (g.length >= maxSlow || dl > maxZnakow || pauza)) { grupy.push(g); g = []; }
+    g.push(w);
+    if (/[.!?…]$/.test(w.slowo)) { grupy.push(g); g = []; }
+  }
+  if (g.length) grupy.push(g);
+  return grupy.map(g => ({ od: g[0].od, do: g[g.length - 1].do, slowa: g }));
+}
+
+function napisy(lista, styl = {}) {
+  const d = document.createElement("div");
+  d.className = "el napisy";
+  if (styl.top) d.style.top = styl.top + "px";
+  if (styl.ramka) d.classList.add("ramka");
+  if (styl.minimal) d.classList.add("minimal");
+  if (styl.rozmiar) d.style.fontSize = styl.rozmiar + "px";
+  if (styl.male_litery) d.style.textTransform = "lowercase";
+  const wyr = new Set((styl.wyroznij || []).map(x => x.toLowerCase()));
+  const czyste = w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const grupy = grupujNapisy(lista, styl.max_slow, styl.max_znakow);
+  let aktualna = null;
+  return { d, rysuj(t) {
+    const gi = grupy.findIndex((g, i) => t >= g.od - 0.05 && t < Math.max(g.do + 0.25, 0) && (i === grupy.length - 1 || t < grupy[i + 1].od - 0.05));
+    if (gi < 0) { d.style.opacity = 0; return; }
+    const g = grupy[gi];
+    if (aktualna !== gi) { d.innerHTML = g.slowa.map(w => `<span${wyr.has(czyste(w.slowo)) ? ' class="wyr"' : ""}>${esc(w.slowo.replace(/[,.;:]$/, ""))}</span>`).join(" "); aktualna = gi; }
+    d.style.opacity = 1;
+    [...d.children].forEach((sp, i) => {
+      const w = g.slowa[i];
+      const p = easeBack((t - w.od + 0.04) / 0.18);
+      sp.style.opacity = t >= w.od - 0.04 ? 1 : 0.0;
+      sp.style.transform = `scale(${t >= w.od - 0.04 ? 0.85 + 0.15 * p : 0.85})`;
+      sp.classList.toggle("teraz", t >= w.od && t < w.do + 0.05);
+    });
+  } };
+}
+
+// Zestawy czcionek do wyboru w marka.json: "czcionki": "klasyczny" | "mocny" | "nowoczesny" | "premium"
+const ZESTAWY = {
+  klasyczny: {},
+  mocny: { "f-nag": '"Anton"', "w-nag": 400, "tt-nag": "uppercase", "ls-nag": "0", "f-tekst": '"Inter Tight"', "w-tekst": 600,
+           "f-nap": '"Anton"', "w-nap": 400, "tt-nap": "uppercase" },
+  nowoczesny: { "f-nag": '"Bricolage Grotesque"', "w-nag": 800, "f-tekst": '"Manrope"', "w-tekst": 600,
+                "f-nap": '"Bricolage Grotesque"', "w-nap": 800, "f-ak": '"Instrument Serif"', "s-ak": "italic", "w-ak": 400 },
+  kinowy: { "f-nag": '"Anton"', "w-nag": 400, "tt-nag": "uppercase", "ls-nag": "0", "f-tekst": '"Inter Tight"', "w-tekst": 600,
+            "f-nap": '"Inter Tight"', "w-nap": 800, "f-ak": '"Instrument Serif"', "s-ak": "italic", "w-ak": 400 },
+  premium: { "f-nag": '"Unbounded"', "w-nag": 800, "ls-nag": "-.02em", "f-tekst": '"Manrope"', "w-tekst": 600,
+             "f-nap": '"Inter Tight"', "w-nap": 800 },
+};
+
+window.zaladuj = function (os) {
+  const M = os.marka || {};
+  const r = document.documentElement.style;
+  if (M.kolor_akcent) r.setProperty("--akcent", M.kolor_akcent);
+  if (M.kolor_ciemny) r.setProperty("--ciemny", M.kolor_ciemny);
+  if (M.kolor_jasny) r.setProperty("--jasny", M.kolor_jasny);
+  if (os.podglad_strefy) document.body.classList.add("podglad-strefy");
+  const Z = ZESTAWY[M.czcionki] || (typeof M.czcionki === "object" ? M.czcionki : null);
+  if (Z) for (const [k, v] of Object.entries(Z)) r.setProperty("--" + k, v);
+  for (const el of os.elementy || []) {
+    const f = TYPY[el.typ];
+    if (!f) throw new Error("Nieznany typ elementu: " + el.typ);
+    const o = f(el, M);
+    if (el.top != null) o.d.style.top = el.top + "px";  // każdy element można przesunąć w pionie
+    scena.appendChild(o.d); elementy.push(o);
+  }
+  if (os.napisy && os.napisy.length) { const o = napisy(os.napisy, os.styl_napisow); scena.appendChild(o.d); elementy.push(o); }
+  return document.fonts.ready.then(() => true);
+};
+window.pokazChwile = function (t) { for (const e of elementy) e.rysuj(t); };
+</script>
+</body>
+</html>

@@ -1,0 +1,410 @@
+{
+ "_opis": "Wariant A (Ty w kadrze), test na nagraniu 20260608_183836. Duble: wzięte ostatnie podejścia (35 s i 85 s). Plansze i CTA to propozycja do akceptacji.",
+ "typ": "kamera",
+ "ujecia": [
+  {
+   "plik": "nagranie.mp4",
+   "od": 35.13,
+   "do": 38.56,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "zoom_do": 1.12
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 38.56,
+   "do": 40.75,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 40.75,
+   "do": 41.98,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 41.98,
+   "do": 42.75,
+   "zoom": 1.32,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 43.27,
+   "do": 45.75,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 45.75,
+   "do": 49.4,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 49.4,
+   "do": 51.24,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 51.24,
+   "do": 53.78,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 53.78,
+   "do": 56.51,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 56.73,
+   "do": 58.07,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 58.07,
+   "do": 61.21,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 65.93,
+   "do": 68.71,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 68.71,
+   "do": 70.97,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 71.23,
+   "do": 73.71,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 73.71,
+   "do": 76.81,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 84.85,
+   "do": 87.06,
+   "zoom": 1.28,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 87.06,
+   "do": 89.13,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 89.37,
+   "do": 92.11,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 92.47,
+   "do": 95.37,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 95.37,
+   "do": 98.85,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie",
+   "stopklatka": 2.8
+  }
+ ],
+ "kolor": {
+  "kontrast": 1.08,
+  "nasycenie": 1.05,
+  "gamma": 0.97,
+  "temperatura": 5500
+ },
+ "dzwiek": {
+  "glosnosc_ujec": 1.0,
+  "czyszczenie": true,
+  "efekty": true,
+  "glosnosc_efektow": 0.3
+ },
+ "napisy": {
+  "plik": "slowa.json",
+  "ze_zrodla": true,
+  "poprawki": {
+   "obużyła.": "oburzyła."
+  }
+ },
+ "styl_napisow": {
+  "top": 1190,
+  "max_slow": 3,
+  "max_znakow": 16,
+  "ramka": true,
+  "wyroznij": [
+   "złe",
+   "mogę",
+   "papierze",
+   "śmietnik",
+   "północ",
+   "południe",
+   "słaby",
+   "wprost",
+   "niej",
+   "kupisz"
+  ]
+ },
+ "wstawki": [
+  {
+   "plik": "mieszkanie_broll.mp4",
+   "zrodlo_od": 2.6,
+   "od": "z46.5",
+   "do": "z49.35",
+   "tryb": "pelny"
+  }
+ ],
+ "elementy": [
+  {
+   "typ": "pasek_postepu",
+   "od": 0,
+   "do": "koniec"
+  },
+  {
+   "typ": "winieta",
+   "pozycja": "gora",
+   "od": 0,
+   "do": "z38.5",
+   "sila": 0.8
+  },
+  {
+   "typ": "hook",
+   "od": 0.05,
+   "do": "z38.5",
+   "tekst": "*Nie kupuj* tego mieszkania",
+   "podtekst": "powiedziałem klientowi"
+  },
+  {
+   "typ": "slowo",
+   "od": "z42.0",
+   "do": "z43.9",
+   "tekst": "Ja mogę.",
+   "podpis": "powiedzieć Ci, że jest złe"
+  },
+  {
+   "typ": "lista",
+   "od": "z45.8",
+   "do": "z51.2",
+   "tytul": "Kupujesz na papierze",
+   "podswietl_aktualny": true,
+   "punkty": [
+    {
+     "tekst": "Co jest *pod oknem*?",
+     "od": "z45.86"
+    },
+    {
+     "tekst": "Na którą stronę *okna*?",
+     "od": "z47.56"
+    },
+    {
+     "tekst": "Co powstanie *obok*?",
+     "od": "z49.44"
+    }
+   ]
+  },
+  {
+   "typ": "lista",
+   "od": "z51.6",
+   "do": "z59.9",
+   "tytul": "Na planie nie zobaczysz",
+   "podswietl_aktualny": true,
+   "punkty": [
+    {
+     "tekst": "*Śmietnika*",
+     "od": "z52.58"
+    },
+    {
+     "tekst": "Różnicy *północ / południe*",
+     "od": "z53.88"
+    },
+    {
+     "tekst": "*Drogi szybkiego ruchu*",
+     "od": "z56.94"
+    }
+   ]
+  },
+  {
+   "typ": "slowo",
+   "od": "z59.94",
+   "do": "z61.2",
+   "tekst": "Nie ma w folderze",
+   "podpis": "dewelopera",
+   "obrot": 2
+  },
+  {
+   "typ": "etykieta",
+   "od": "z66.0",
+   "do": "z69.6",
+   "tekst": "Biuro sprzedaży",
+   "opis": "historia z mojej pracy",
+   "top": 330
+  },
+  {
+   "typ": "slowo",
+   "od": "z69.6",
+   "do": "z70.9",
+   "tekst": "„Układ jest słaby”",
+   "podpis": "powiedziałem wprost"
+  },
+  {
+   "typ": "lista",
+   "od": "z87.0",
+   "do": "z92.05",
+   "tytul": "Różnica",
+   "punkty": [
+    {
+     "tekst": "Ona: pracuje dla *jednej inwestycji*",
+     "od": "z87.08"
+    },
+    {
+     "tekst": "Ja: mówię *wprost*",
+     "od": "z89.46"
+    }
+   ]
+  },
+  {
+   "typ": "slowo",
+   "od": "z94.6",
+   "do": "z95.4",
+   "tekst": "Wprost.",
+   "uderzenie": false
+  },
+  {
+   "typ": "cta",
+   "od": "z98.6",
+   "do": "koniec",
+   "tekst": "Kupujesz mieszkanie? *Zapytaj mnie wprost*",
+   "podtekst": "Napisz, co oglądasz. Powiem Ci, co o nim myślę."
+  }
+ ],
+ "wyjscie": "kamera_test_rolka.mp4",
+ "kadry_kontrolne": [
+  1.5,
+  7.2,
+  10.5,
+  13.5,
+  18.5,
+  22.5,
+  25.4,
+  27.5,
+  40,
+  45,
+  50.5
+ ]
+}

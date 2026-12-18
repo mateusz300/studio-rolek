@@ -1,0 +1,23 @@
+{
+  "_opis": "Wariant B (spacer). Materiał testowy: gotowy klip z cięciami do rytmu muzyki, więc bez dodatkowych przejść. Liczby oferty są PRZYKŁADOWE.",
+  "typ": "spacer",
+  "ujecia": [ { "plik": "spacer_test_zrodlo.mp4" } ],
+  "dzwiek": { "glosnosc_ujec": 1.0 },
+  "elementy": [
+    { "typ": "winieta", "pozycja": "gora", "od": 0, "do": 2.45, "sila": 0.9 },
+    { "typ": "znak", "od": 0.1, "do": "koniec-3.1" },
+    { "typ": "hook", "od": 0.05, "do": 2.4, "tekst": "Mieszkanie *pod klucz*", "podtekst": "Wchodzisz z walizką" },
+    { "typ": "etykieta", "od": 2.6, "do": 6.75, "tekst": "Salon z jadalnią", "opis": "duże okna, jodełka" },
+    { "typ": "parametry", "od": 6.95, "do": 10.05, "karty": [
+        { "wartosc": "62 m²", "etykieta": "metraż" },
+        { "wartosc": "3", "etykieta": "pokoje" },
+        { "wartosc": "2", "etykieta": "łazienki" } ] },
+    { "typ": "etykieta", "od": 10.3, "do": 13.05, "tekst": "Łazienka", "opis": "kabina z deszczownicą" },
+    { "typ": "winieta", "pozycja": "gora", "od": 13.1, "do": 16.6, "sila": 0.7 },
+    { "typ": "cena", "od": 13.25, "do": 16.6, "kwota": 849000, "dopisek": "ok. *13 700 zł/m²*" },
+    { "typ": "etykieta", "od": 16.85, "do": 19.3, "tekst": "Sypialnia", "opis": "szafy na wymiar" },
+    { "typ": "cta", "od": 19.55, "do": "koniec", "tekst": "Napisz *OFERTA*", "podtekst": "Wyślę plan, zdjęcia i pełny opis" }
+  ],
+  "kadry_kontrolne": [1.6, 4.0, 8.6, 11.5, 15.0, 18.0, 21.0],
+  "wyjscie": "spacer_test_rolka.mp4"
+}

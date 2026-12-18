@@ -1,0 +1,440 @@
+{
+ "_opis": "Wersja 2. Styl inspirowany rolkami wskazanymi przez Mateusza (tekst za postacią, karty, minimalne napisy). Teksty plansz to propozycja.",
+ "typ": "kamera",
+ "ujecia": [
+  {
+   "plik": "nagranie.mp4",
+   "od": 34.79,
+   "do": 38.53,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "zoom_do": 1.12
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 38.53,
+   "do": 40.74,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 40.74,
+   "do": 41.98,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 41.98,
+   "do": 42.7,
+   "zoom": 1.32,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 43.3,
+   "do": 45.71,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 45.71,
+   "do": 49.4,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 49.4,
+   "do": 51.22,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 51.22,
+   "do": 53.73,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 53.73,
+   "do": 56.72,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 56.72,
+   "do": 58.03,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 58.03,
+   "do": 61.18,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 65.8,
+   "do": 68.72,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 68.72,
+   "do": 71.21,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 71.21,
+   "do": 73.74,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 73.74,
+   "do": 76.76,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 84.89,
+   "do": 87.01,
+   "zoom": 1.28,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 87.01,
+   "do": 89.35,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 89.35,
+   "do": 92.06,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 92.48,
+   "do": 95.33,
+   "zoom": 1.16,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie"
+  },
+  {
+   "plik": "nagranie.mp4",
+   "od": 95.33,
+   "do": 98.85,
+   "zoom": 1.0,
+   "srodek": [
+    0.48,
+    0.38
+   ],
+   "przejscie": "ciecie",
+   "stopklatka": 2.8
+  }
+ ],
+ "marka": {
+  "czcionki": "kinowy",
+  "kolor_akcent": "#EDBE52"
+ },
+ "kolor": {
+  "kontrast": 1.06,
+  "nasycenie": 1.1,
+  "cieplo": 3
+ },
+ "dzwiek": {
+  "glosnosc_ujec": 1.0,
+  "czyszczenie": true,
+  "efekty": true,
+  "glosnosc_efektow": 0.3
+ },
+ "napisy": {
+  "plik": "slowa.json",
+  "ze_zrodla": true,
+  "poprawki": {
+   "obużyła.": "oburzyła."
+  }
+ },
+ "styl_napisow": {
+  "top": 1150,
+  "max_slow": 2,
+  "max_znakow": 14,
+  "minimal": true,
+  "rozmiar": 62,
+  "male_litery": true,
+  "wyroznij": [
+   "złe",
+   "mogę",
+   "papierze",
+   "śmietnik",
+   "północ",
+   "południe",
+   "słaby",
+   "wprost",
+   "kupisz",
+   "folderze"
+  ]
+ },
+ "wstawki": [
+  {
+   "plik": "mieszkanie_broll.mp4",
+   "zrodlo_od": 2.6,
+   "od": "z47.5",
+   "do": "z49.38",
+   "tryb": "za_toba"
+  }
+ ],
+ "elementy": [
+  {
+   "typ": "pasek_postepu",
+   "od": 0,
+   "do": "koniec"
+  },
+  {
+   "typ": "duzy",
+   "warstwa": "za",
+   "od": 0.05,
+   "do": "z38.5",
+   "top": 250,
+   "rozmiar": 200,
+   "nad": "powiedziałem klientowi",
+   "tekst": "Nie kupuj|tego|mieszkania",
+   "jasne_linie": [
+    1
+   ]
+  },
+  {
+   "typ": "duzy",
+   "warstwa": "za",
+   "od": "z41.98",
+   "do": "z42.7",
+   "top": 330,
+   "rozmiar": 300,
+   "tekst": "Ja|mogę."
+  },
+  {
+   "typ": "wyszukiwarka",
+   "od": "z43.3",
+   "do": "z45.7",
+   "tekst": "mieszkanie z planu – na co uważać?"
+  },
+  {
+   "typ": "lista",
+   "od": "z45.8",
+   "do": "z51.2",
+   "tytul": "Kupujesz na papierze",
+   "podswietl_aktualny": true,
+   "punkty": [
+    {
+     "tekst": "Co jest *pod oknem*?",
+     "od": "z45.86",
+     "ikona": "eye-off"
+    },
+    {
+     "tekst": "Na którą stronę *okna*?",
+     "od": "z47.56",
+     "ikona": "compass"
+    },
+    {
+     "tekst": "Co powstanie *obok*?",
+     "od": "z49.44",
+     "ikona": "construction"
+    }
+   ]
+  },
+  {
+   "typ": "naklejka",
+   "od": "z52.4",
+   "do": "z53.8",
+   "ikona": "trash-2",
+   "tekst": "śmietnik",
+   "x": 620,
+   "top": 400
+  },
+  {
+   "typ": "naklejka",
+   "od": "z53.88",
+   "do": "z56.7",
+   "ikona": "compass",
+   "tekst": "północ = południe?",
+   "x": 90,
+   "top": 400
+  },
+  {
+   "typ": "naklejka",
+   "od": "z56.94",
+   "do": "z59.9",
+   "ikona": "car",
+   "tekst": "droga szybkiego ruchu",
+   "x": 620,
+   "top": 400
+  },
+  {
+   "typ": "karta_info",
+   "od": "z59.94",
+   "do": "z61.15",
+   "ikona": "file-text",
+   "tytul": "Nie ma w folderze",
+   "opis": "dewelopera",
+   "top": 420
+  },
+  {
+   "typ": "etykieta",
+   "od": "z66.0",
+   "do": "z69.5",
+   "tekst": "Biuro sprzedaży",
+   "opis": "historia z mojej pracy",
+   "ikona": "building-2",
+   "top": 330
+  },
+  {
+   "typ": "karta_info",
+   "od": "z69.6",
+   "do": "z71.15",
+   "ikona": "megaphone",
+   "tytul": "„Układ jest słaby”",
+   "opis": "powiedziałem wprost",
+   "obrot": 3,
+   "top": 420
+  },
+  {
+   "typ": "duzy",
+   "warstwa": "za",
+   "od": "z84.9",
+   "do": "z87.0",
+   "top": 300,
+   "rozmiar": 220,
+   "nad": "i właśnie to",
+   "tekst": "Nas|różniło",
+   "jasne_linie": [
+    0
+   ]
+  },
+  {
+   "typ": "lista",
+   "od": "z87.0",
+   "do": "z92.05",
+   "tytul": "Różnica",
+   "punkty": [
+    {
+     "tekst": "Ona: pracuje dla *jednej inwestycji*",
+     "od": "z87.08",
+     "ikona": "building"
+    },
+    {
+     "tekst": "Ja: mówię *wprost*",
+     "od": "z89.46",
+     "ikona": "handshake"
+    }
+   ]
+  },
+  {
+   "typ": "duzy",
+   "warstwa": "za",
+   "od": "z94.6",
+   "do": "z95.33",
+   "top": 330,
+   "rozmiar": 270,
+   "tekst": "Wprost."
+  },
+  {
+   "typ": "cta",
+   "od": "z98.6",
+   "do": "koniec",
+   "tekst": "Kupujesz mieszkanie? *Zapytaj mnie wprost*",
+   "podtekst": "Napisz, co oglądasz. Powiem Ci, co o nim myślę."
+  }
+ ],
+ "wyjscie": "kamera_v2.mp4"
+}

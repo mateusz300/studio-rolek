@@ -1,0 +1,10 @@
+{
+  "name": "silnik-rolek",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Silnik montażu rolek 9:16 o nieruchomościach (nakładki HTML renderowane przez Playwright)",
+  "dependencies": {
+    "playwright": "^1.63.0"
+  }
+}

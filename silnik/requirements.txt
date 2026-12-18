@@ -1,0 +1,5 @@
+numpy
+faster-whisper
+av==15.1  # nowsze PyAV nie działa z faster-whisper 1.2.1
+mediapipe
+opencv-python-headless

@@ -1,0 +1,23 @@
+{
+ "_opis": "Wariant B (spacer) w stylu kinowym. Liczby oferty są PRZYKŁADOWE, do podmiany.",
+ "typ": "spacer",
+ "ujecia": [ { "plik": "spacer_test_zrodlo.mp4" } ],
+ "marka": { "czcionki": "kinowy", "kolor_akcent": "#EDBE52" },
+ "kolor": { "kontrast": 1.04, "nasycenie": 1.08, "cieplo": 2 },
+ "dzwiek": { "glosnosc_ujec": 1.0 },
+ "elementy": [
+  { "typ": "pasek_postepu", "od": 0, "do": "koniec" },
+  { "typ": "winieta", "pozycja": "gora", "od": 0, "do": 2.45, "sila": 0.9 },
+  { "typ": "duzy", "od": 0.05, "do": 2.4, "top": 300, "rozmiar": 190, "nad": "gotowe do wejścia", "tekst": "Mieszkanie|pod klucz", "jasne_linie": [0] },
+  { "typ": "wyszukiwarka", "od": 2.6, "do": 4.9, "tekst": "3 pokoje, 2 łazienki, jodełka" },
+  { "typ": "karta_info", "od": 5.0, "do": 6.75, "ikona": "sofa", "tytul": "Salon z jadalnią", "opis": "duże okna", "top": 1200 },
+  { "typ": "naklejka", "od": 6.95, "do": 8.4, "ikona": "ruler", "tekst": "62 m²", "x": 620, "top": 420 },
+  { "typ": "naklejka", "od": 8.5, "do": 10.05, "ikona": "door-open", "tekst": "3 pokoje", "x": 120, "top": 420 },
+  { "typ": "karta_info", "od": 10.3, "do": 13.05, "ikona": "bath", "tytul": "Łazienka", "opis": "kabina z deszczownicą", "obrot": 3, "top": 1200 },
+  { "typ": "winieta", "pozycja": "gora", "od": 13.1, "do": 16.6, "sila": 0.7 },
+  { "typ": "cena", "od": 13.25, "do": 16.6, "kwota": 849000, "dopisek": "ok. *13 700 zł/m²*" },
+  { "typ": "karta_info", "od": 16.85, "do": 19.3, "ikona": "bed", "tytul": "Sypialnia", "opis": "szafy na wymiar", "top": 1200 },
+  { "typ": "cta", "od": 19.55, "do": "koniec", "tekst": "Chcesz zobaczyć? *Napisz OFERTA*", "podtekst": "Wyślę plan, zdjęcia i pełny opis" }
+ ],
+ "wyjscie": "spacer_v2.mp4"
+}

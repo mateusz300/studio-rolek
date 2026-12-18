@@ -1,0 +1,10 @@
+# Lekcje z poprawek
+
+Każda uwaga do gotowej rolki: sekunda + co zmienić + dlaczego. Claude dopisuje tu zasadę, żeby poprawka działała w każdej kolejnej rolce, a nie tylko w tej jednej.
+
+- Cena zawsze z „zł” i spacją co trzy cyfry (849 000 zł).
+- Nie pokazuj numeru mieszkania, adresu co do numeru ani twarzy osób trzecich.
+- Każda liczba na planszy musi być prawdziwa i zgodna z ofertą (albo padać w nagraniu).
+- Tekst trzymaj w bezpiecznej strefie: 220 px od góry, 480 px od dołu, 160 px od prawej krawędzi (przyciski Instagrama i TikToka).
+- Jeśli materiał jest już pocięty do rytmu muzyki, nie dodawaj przejść, bo rozjadą się z bitem. Plansze ustawiaj na cięciach.
+- Napis na jasnej ścianie zawsze ma ciemne tło (pasek lub winietę), sam cień nie wystarcza.

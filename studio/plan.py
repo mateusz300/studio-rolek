@@ -1,0 +1,415 @@
+"""Logika Studia rolek bez zależności: propozycja cięć, plan ekranów, budowa rolka.json dla silnika.
+
+Czasy plansz w rolkach „Ty w kadrze” zapisuję jako "z<sekunda nagrania źródłowego>" (silnik przelicza je na czas
+w rolce), więc plan nie rozjeżdża się, gdy zmienisz cięcie. W spacerze czasy liczę od ujęć ("u2+0.2", "koniec-2.5").
+"""
+import re, unicodedata
+
+OGONKI = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
+
+
+def bez_ogonkow(s):
+    return unicodedata.normalize("NFKD", s.translate(OGONKI)).encode("ascii", "ignore").decode()
+
+
+def norm(w):
+    return re.sub(r"[^\wąćęłńóśźż]", "", w.lower())
+
+
+WYPELNIACZE = re.compile(r"^(y+|e+|ee+m*|y+m+|m+|hm+|yhm|aaa+|eh+)$")
+
+
+def cena_tekst(c):
+    try:
+        n = int(re.sub(r"\D", "", str(c)))
+    except ValueError:
+        return str(c)
+    return f"{n:,}".replace(",", " ") + " zł"
+
+
+def kwota(c):
+    d = re.sub(r"\D", "", str(c or ""))
+    return int(d) if d else None
+
+
+# ------------------------------------------------------------------ cięcie
+def frazy(slowa, przerwa=0.6):
+    """Dzieli słowa na frazy po pauzach i końcach zdań. Zwraca listy indeksów."""
+    out, cur = [], []
+    for i, w in enumerate(slowa):
+        if cur and (w["od"] - slowa[cur[-1]]["do"] > przerwa):
+            out.append(cur); cur = []
+        cur.append(i)
+        if w["slowo"].rstrip()[-1:] in ".?!":
+            out.append(cur); cur = []
+    if cur:
+        out.append(cur)
+    return out
+
+
+def propozycja_usuniec(slowa, scenariusz=""):
+    """Automat jak w filmie: wypełniacze („yyy”), nieudane podejścia (fraza powtórzona dalej) i urwane początki.
+    Zostawia ostatnie podejście. Zwraca (zbiór indeksów do usunięcia, {indeks: powód})."""
+    usun, powody = set(), {}
+    for i, w in enumerate(slowa):
+        if WYPELNIACZE.match(norm(w["slowo"])):
+            usun.add(i); powody[str(i)] = "wypełniacz"
+    fr = frazy(slowa)
+    klucz = lambda f, n: [norm(slowa[i]["slowo"]) for i in f if i not in usun][:n]
+    for a in range(len(fr)):
+        ka = klucz(fr[a], 3)
+        if len(ka) < 2:
+            continue
+        for b in range(a + 1, min(a + 4, len(fr))):
+            kb = klucz(fr[b], 3)
+            n = min(len(ka), len(kb), 3)
+            if n >= 2 and ka[:n] == kb[:n]:
+                for i in fr[a]:
+                    if i not in usun:
+                        usun.add(i); powody[str(i)] = "dubel"
+                break
+    # powtórzone słowo tuż obok („dla dla”): zostaw drugie
+    for i in range(1, len(slowa)):
+        if i - 1 not in usun and i not in usun and norm(slowa[i]["slowo"]) == norm(slowa[i - 1]["slowo"]) and len(norm(slowa[i]["slowo"])) > 1 \
+                and slowa[i]["od"] - slowa[i - 1]["do"] < 0.8:
+            usun.add(i - 1); powody[str(i - 1)] = "pomyłka"
+    return usun, powody
+
+
+def zakresy_do_zostawienia(slowa, usun):
+    out, cur = [], None
+    for i, w in enumerate(slowa):
+        if i in usun:
+            if cur:
+                out.append(cur); cur = None
+            continue
+        if cur is None:
+            cur = [w["od"], w["do"]]
+        else:
+            cur[1] = w["do"]
+    if cur:
+        out.append(cur)
+    return [(round(a, 2), round(b, 2)) for a, b in out]
+
+
+# ------------------------------------------------------------------ spacer
+def tekst_lektora(m):
+    """Szkic tekstu lektora z danych oferty (60–90 słów). Liczby tylko z formularza."""
+    o = m.get("oferta", {})
+    sc = m.get("scenariusz", {})
+    if sc.get("tryb") == "mam" and sc.get("sceny"):
+        return "\n".join(s.get("lektor", "") for s in sc["sceny"] if s.get("lektor"))
+    zd = []
+    lok = o.get("lokalizacja")
+    zd.append(f"Szukasz mieszkania{' – ' + lok if lok else ''}? Zobacz to.")
+    par = []
+    if o.get("pokoje"):
+        par.append(f"{o['pokoje']} pokoje" if str(o["pokoje"]) in "234" else f"{o['pokoje']} pokoi")
+    if o.get("metraz"):
+        par.append(f"{str(o['metraz']).replace('m²', '').strip()} metrów")
+    if o.get("pietro"):
+        par.append(f"piętro {o['pietro']}")
+    if par:
+        zd.append(", ".join(par).capitalize() + ".")
+    for a in o.get("atuty", []) or []:
+        if a:
+            zd.append(a[0].upper() + a[1:] + ".")
+    if o.get("cena"):
+        zd.append(f"Cena: {cena_tekst(o['cena'])}.")
+    zd.append(re.sub(r"\*", "", o.get("cta") or "Napisz OFERTA") + ", a wyślę Ci plan i szczegóły.")
+    return " ".join(zd)
+
+
+PRZEJSCIA_SPACERU = ["whip", "karta", "przenikanie", "kurtyna", "zoom"]
+
+
+def ujecia_spaceru(m, slowa):
+    uj = m["pliki"]["ujecia"]
+    calosc = (slowa[-1]["do"] + 0.8) if slowa else max(12, 3.2 * len(uj))
+    na_ujecie = max(1.6, calosc / max(1, len(uj)))
+    out = []
+    for i, u in enumerate(uj):
+        d = (u.get("info") or {}).get("czas") or na_ujecie + 1
+        od = 0.4 if d > na_ujecie + 0.8 else 0
+        e = {"plik": "zrodlo/" + u["plik"], "od": round(od, 2), "do": round(min(d - 0.1, od + na_ujecie), 2), "nazwa": u.get("nazwa", "")}
+        if i:
+            e["przejscie"] = PRZEJSCIA_SPACERU[(i - 1) % len(PRZEJSCIA_SPACERU)]
+        out.append(e)
+    if out:
+        out[-1]["stopklatka"] = 2.6
+    return out
+
+
+def statystyki_spaceru(uj, slowa):
+    return {"ujec": len(uj), "po": round(sum(u["do"] - u["od"] for u in uj), 1), "lektor": round(slowa[-1]["do"], 1) if slowa else None}
+
+
+# ------------------------------------------------------------------ plan ekranów
+IKONY = [(r"taras|balkon|słoń|slon|ogród|ogrod", "sun"), (r"metro|tramwaj|pociąg|pociag|kolej", "train-front"), (r"autobus", "bus"),
+         (r"remont|wykończ|wykoncz|pod klucz", "paint-roller"), (r"parking|garaż|garaz|miejsce post", "car"), (r"szkoł|szkol|przedszk", "school"),
+         (r"park|zielon|las", "trees"), (r"cich|cisz", "volume-x"), (r"widok|okn", "eye"), (r"kuchni", "house"), (r"łazien|lazien|wann", "bath"),
+         (r"sypial|łóżk|lozk", "bed"), (r"salon|kanap", "sofa"), (r"cena|zł|kredyt|rata", "banknote"), (r"ochron|monitor|bezpiecz", "shield-check")]
+
+
+def ikona(t):
+    t = (t or "").lower()
+    return next((ik for wz, ik in IKONY if re.search(wz, t)), "check")
+
+
+def tekst_fraz(slowa, idx):
+    return " ".join(slowa[i]["slowo"] for i in idx)
+
+
+def m2(x):
+    """62 -> 62 m² (gdy wpisano samą liczbę)."""
+    x = str(x or "").strip()
+    return f"{x} m²" if re.fullmatch(r"[\d.,]+", x) else x
+
+
+def linie_napisu(t, max_znakow=12, max_linii=3):
+    slowa = re.sub(r"[.,!?…]+$", "", t).split()
+    linie, cur = [], ""
+    for w in slowa:
+        if cur and len(cur) + 1 + len(w) > max_znakow:
+            linie.append(cur); cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    if cur:
+        linie.append(cur)
+    return "|".join(linie[:max_linii])
+
+
+def plan_ekranow(m, uj, slowa):
+    """Plan ekranów ze sceną na każdą część rolki. Każda scena ma tekst, opis ekranu, powód i elementy dla silnika."""
+    if m["rodzaj"] == "spacer":
+        return plan_spaceru(m, uj, slowa)
+    o = m.get("oferta", {}) or {}
+    styl = m.get("styl", "kinowy")
+    kept = []  # indeksy słów, które zostały po cięciu
+    for i, w in enumerate(slowa or []):
+        if any(u["od"] - 0.05 <= w["od"] and w["do"] <= u["do"] + 0.05 for u in uj):
+            kept.append(i)
+    if not kept:
+        kept = list(range(len(slowa or [])))
+    fr = [f for f in frazy(slowa) if any(i in kept for i in f)]
+    fr = [[i for i in f if i in kept] for f in fr]
+    start = uj[0]["od"]; koniec = uj[-1]["do"]
+    nid = [0]
+
+    def el(**e):
+        nid[0] += 1
+        e["_id"] = f"e{nid[0]}"
+        return e
+    def z(t):
+        # czas źródła zawsze w zachowanym fragmencie (silnik odrzuca czasy z wyciętych miejsc)
+        kand = [min(max(t, u["od"] + 0.02), u["do"] - 0.02) for u in uj] or [t]
+        return f"z{min(kand, key=lambda c: abs(c - t)):.2f}"
+    sceny = []
+    # 1. hook: pierwsza fraza (do ok. 4 s)
+    h = fr[0] if fr else []
+    hook_do = slowa[h[-1]]["do"] if h else start + 2.5
+    tekst_hook = tekst_fraz(slowa, h)
+    if styl in ("kinowy", "mocny"):
+        sl = re.sub(r"[.!?…]+$", "", tekst_hook).split()
+        # Duży napis: końcówka frazy, która mieści się w 3 liniach; początek idzie małą kursywą nad nim.
+        k = len(sl)
+        while k > 0 and len(linie_napisu(" ".join(sl[k - 1:]), 14, 99).split("|")) <= 3:
+            k -= 1
+        if len(sl) <= 5 and len(linie_napisu(" ".join(sl), 14, 99).split("|")) <= 3:
+            k = 0
+        nad, glowny = " ".join(sl[:k]).rstrip(",;:"), " ".join(sl[k:])
+        if len(nad) > 40:
+            nad = "…" + nad[-38:].split(" ", 1)[-1]
+        glowny = re.split(r",\s*", glowny)[0] if len(glowny) > 30 and "," in glowny else glowny
+        e_hook = el(typ="duzy", warstwa="za", od=z(start + 0.05), do=z(hook_do), top=260, rozmiar=min(200, int(1000 / (0.47 * max(len(x) for x in linie_napisu(glowny, 14, 3).split("|"))))),
+                    nad=nad.lower(), tekst=linie_napisu(glowny, 14, 3), jasne_linie=[1])
+        opis = "Wielki napis za Tobą (wycięte tło), linia po linii, w rytm Twoich słów."
+    else:
+        e_hook = el(typ="hook", od=z(start), do=z(hook_do), tekst=tekst_hook)
+        opis = "Duży tytuł na górze, słowa wskakują po kolei."
+    sceny.append({"nazwa": "Hook", "od": z(start), "do": z(hook_do), "lektor": tekst_hook, "ekran": opis,
+                  "dlaczego": "Pierwsze 1,5 s decyduje, czy ktoś zostanie. Teza od razu, dużym napisem.", "kadr": "blisko", "elementy": [e_hook]})
+    reszta = fr[1:]
+    cta_od = max(hook_do + 2, koniec - 3.5)
+    srodek = [f for f in reszta if slowa[f[0]]["od"] < cta_od - 0.5]
+    # podział środka na 2–3 sceny
+    n = 3 if len(srodek) >= 6 else (2 if len(srodek) >= 3 else 1)
+    grupy = [srodek[i * len(srodek) // n:(i + 1) * len(srodek) // n] for i in range(n)] if srodek else []
+    atuty = [a for a in (o.get("atuty") or []) if a]
+    karty = [k for k in [(m2(o.get("metraz")), "metraż"), (o.get("pokoje"), "pokoje"), (o.get("pietro"), "piętro")] if k[0]]
+    plansze = []
+    if karty:
+        plansze.append(("Parametry", lambda a, b: [el(typ="parametry", od=z(a + 0.2), do=z(min(b, a + 4.5)), karty=[{"wartosc": str(w), "etykieta": e} for w, e in karty])],
+                        "Karty z metrażem, pokojami i piętrem wjeżdżają po kolei.", "Liczby to pierwsze, o co pytają kupujący."))
+    if atuty:
+        plansze.append(("Atuty", lambda a, b: [el(typ="lista", od=z(a + 0.2), do=z(b), tytul="Co tu jest", podswietl_aktualny=True,
+                                                 punkty=[{"tekst": t, "ikona": ikona(t), "od": z(a + 0.3 + k * max(0.6, (b - a - 0.6) / max(1, len(atuty))))} for k, t in enumerate(atuty[:4])])],
+                        "Lista atutów z ikonami, każdy punkt wchodzi po kolei.", "Konkrety zatrzymują, lista porządkuje."))
+    if o.get("cena"):
+        plansze.append(("Cena", lambda a, b: [el(typ="cena", od=z(a + 0.2), do=z(min(b, a + 4)), kwota=kwota(o["cena"]),
+                                                dopisek=(f"ok. *{round(kwota(o['cena']) / float(re.sub(r'[^0-9.,]', '', str(o['metraz'])).replace(',', '.'))):,} zł/m²*".replace(",", " ") if o.get("metraz") and re.search(r"\d", str(o["metraz"])) else ""))],
+                        "Licznik ceny z uderzeniem w dźwięku.", "Numer popisowy: liczba, którą widz zapamięta."))
+    if not plansze and m["scenariusz"].get("sceny"):
+        for s in m["scenariusz"]["sceny"][1:4]:
+            if s.get("ekran"):
+                plansze.append((s.get("nazwa") or "Scena", lambda a, b, s=s: [el(typ="karta_info", od=z(a + 0.2), do=z(min(b, a + 3)), tytul=s["ekran"][:40], ikona="check", top=420)],
+                                s["ekran"], "Twoja propozycja ekranu ze scenariusza."))
+    for k, g in enumerate(grupy):
+        a = slowa[g[0][0]]["od"]; b = slowa[g[-1][-1]]["do"]
+        t = " ".join(tekst_fraz(slowa, f) for f in g)
+        if k < len(plansze):
+            nazwa, fn, opis, dla = plansze[k]
+            elementy = fn(a, b)
+        else:
+            # bez danych oferty: najmocniejsze słowa fraz jako naklejki, co ok. 3 s, na zmianę z lewej i z prawej
+            elementy, ost, slowa_kl = [], -9, []
+            for f in g:
+                dl = max((slowa[i] for i in f), key=lambda w: len(norm(w["slowo"])))
+                if dl["od"] - ost < 3.0 or len(norm(dl["slowo"])) < 5:
+                    continue
+                ost = dl["od"]
+                t_ = re.sub(r"[.,!?]", "", dl["slowo"]).lower()
+                slowa_kl.append(t_)
+                elementy.append(el(typ="naklejka", od=z(dl["od"]), do=z(min(slowa[f[-1]]["do"] + 0.3, dl["od"] + 2.4)), tekst=t_, ikona=ikona(t_),
+                                   x=620 if len(elementy) % 2 == 0 else 90, top=400))
+            nazwa, opis, dla = f"Scena {k + 2}", "Naklejki z kluczowymi słowami („" + "”, „".join(slowa_kl[:4]) + "”) w chwili, gdy je mówisz.", "Coś zmienia się na ekranie co 1,5–3 s."
+        sceny.append({"nazwa": nazwa, "od": z(a), "do": z(b), "lektor": t, "ekran": opis, "dlaczego": dla, "kadr": "przybliżenie co cięcie", "elementy": elementy})
+    # CTA
+    cta = o.get("cta") or "Napisz *OFERTA*"
+    if "*" not in cta:
+        cta = re.sub(r"\b([A-ZĄĆĘŁŃÓŚŹŻ]{3,})\b", r"*\1*", cta)
+    t_cta = " ".join(tekst_fraz(slowa, f) for f in reszta if slowa[f[0]]["od"] >= cta_od - 0.5)
+    sceny.append({"nazwa": "CTA", "od": z(cta_od), "do": "koniec", "lektor": t_cta, "ekran": "Stopklatka i karta z wezwaniem do działania, strzałka w dół.",
+                  "dlaczego": "Jedno działanie na końcu.", "kadr": "stopklatka",
+                  "elementy": [el(typ="cta", od=z(cta_od), do="koniec", tekst=cta, podtekst=o.get("cta_podtekst") or "Wyślę plan i szczegóły")]})
+    globalne = [el(typ="pasek_postepu", od=0, do="koniec")]
+    if o.get("lokalizacja"):
+        globalne.append(el(typ="etykieta", od=z(hook_do + 0.1), do=z(min(cta_od, hook_do + 3.2)), tekst=o["lokalizacja"], ikona="map-pin", top=330))
+    pomysl = ("Mówisz do kamery, a obraz żyje co 1,5–3 s: przybliżenia na cięciach, plansze z liczbami oferty, napisy po 1–2 słowa. "
+              + ("Hook to wielki napis za Tobą." if styl in ("kinowy", "mocny") else "Hook to duży tytuł nad Tobą."))
+    return {"pomysl": pomysl, "sceny": sceny, "globalne": globalne, "wersja": 1}
+
+
+def plan_spaceru(m, uj, slowa):
+    o = m.get("oferta", {}) or {}
+    nid = [0]
+
+    def el(**e):
+        nid[0] += 1
+        e["_id"] = f"e{nid[0]}"
+        return e
+    n = len(uj)
+    hook = o.get("hook") or (f"{m2(o['metraz'])} · {o['lokalizacja']}" if o.get("metraz") and o.get("lokalizacja") else (o.get("atuty") or ["Zobacz to mieszkanie"])[0])
+    sceny = [{"nazwa": "Hook", "od": 0, "do": "u2" if n > 1 else 2.5, "lektor": "", "ekran": "Najlepsze ujęcie i duży tytuł z najmocniejszą cechą.",
+              "dlaczego": "Pierwsze 1,5 s decyduje, czy ktoś zostanie.", "kadr": uj[0].get("nazwa") or "ujęcie 1",
+              "elementy": [el(typ="winieta", pozycja="gora", od=0, do="u2" if n > 1 else 2.5), el(typ="hook", od=0.05, do="u2-0.2" if n > 1 else 2.4, tekst=hook,
+                                                                                                          podtekst="" if o.get("lokalizacja", "") in hook else o.get("lokalizacja", ""))]}]
+    karty = [{"wartosc": str(w), "etykieta": e} for w, e in [(m2(o.get("metraz")), "metraż"), (o.get("pokoje"), "pokoje"), (o.get("pietro"), "piętro")] if w]
+    for k in range(1, n):
+        u = uj[k]
+        elementy = []
+        nast = f"u{k + 2}-0.2" if k + 1 < n else "koniec-2.6"
+        if k == 1 and karty:
+            elementy.append(el(typ="parametry", od=f"u{k + 1}+0.2", do=nast, karty=karty)); opis = "Karty z parametrami po kolei."
+        elif k == n - 1 and o.get("cena"):
+            elementy.append(el(typ="cena", od=f"u{k + 1}+0.2", do="koniec-2.6", kwota=kwota(o["cena"]))); opis = "Licznik ceny z uderzeniem."
+        elif u.get("nazwa"):
+            elementy.append(el(typ="etykieta", od=f"u{k + 1}+0.2", do=nast, tekst=u["nazwa"])); opis = f"Etykieta pomieszczenia: {u['nazwa']}."
+        else:
+            atuty = [a for a in (o.get("atuty") or []) if a]
+            if atuty:
+                a = atuty[(k - 1) % len(atuty)]
+                elementy.append(el(typ="etykieta", od=f"u{k + 1}+0.2", do=nast, tekst=a, ikona=ikona(a))); opis = f"Atut: {a}."
+            else:
+                opis = "Samo ujęcie, bez planszy."
+        sceny.append({"nazwa": u.get("nazwa") or f"Ujęcie {k + 1}", "od": f"u{k + 1}", "do": nast, "lektor": "", "ekran": opis,
+                      "dlaczego": "Każde ujęcie pod jedno zdanie lektora.", "kadr": u.get("nazwa") or f"ujęcie {k + 1}", "elementy": elementy})
+    cta = o.get("cta") or "Napisz *OFERTA*"
+    if "*" not in cta:
+        cta = re.sub(r"\b([A-ZĄĆĘŁŃÓŚŹŻ]{3,})\b", r"*\1*", cta)
+    sceny.append({"nazwa": "CTA", "od": "koniec-2.6", "do": "koniec", "lektor": "", "ekran": "Plansza końcowa ze strzałką.", "dlaczego": "Jedno działanie na końcu.",
+                  "kadr": "stopklatka", "elementy": [el(typ="cta", od="koniec-2.5", do="koniec", tekst=cta, podtekst="Wyślę plan, zdjęcia i pełny opis")]})
+    return {"pomysl": "Spacer po mieszkaniu: każde ujęcie pod jedno zdanie lektora, plansze z liczbami oferty, na końcu cena i CTA.",
+            "sceny": sceny, "globalne": [el(typ="znak", od=0.1, do="koniec-2.7")], "wersja": 1}
+
+
+# ------------------------------------------------------------------ rolka.json
+STYL_NAPISOW = {
+    "kinowy": {"top": 1150, "max_slow": 2, "max_znakow": 14, "minimal": True, "rozmiar": 62, "male_litery": True},
+    "mocny": {"top": 1120, "max_slow": 2, "max_znakow": 14, "rozmiar": 70},
+    "nowoczesny": {"top": 1100, "max_slow": 3},
+    "premium": {"top": 1100, "max_slow": 3, "minimal": True},
+    "klasyczny": {"top": 1060, "max_slow": 3},
+}
+
+
+def rolka_json(m, uj, plan, ma_slowa, ma_lektor):
+    styl = m.get("styl", "kinowy")
+    marka = {"czcionki": styl if styl != "klasyczny" else "klasyczny"}
+    if m.get("kolor_akcent"):
+        marka["kolor_akcent"] = m["kolor_akcent"]
+    elementy = list(plan.get("globalne", []))
+    for s in plan["sceny"]:
+        elementy += s.get("elementy", [])
+    uj = [dict(u) for u in uj]
+    for u in uj:
+        u.pop("nazwa", None)
+    R = {"_opis": f"Rolka ze Studia: {m['tytul']}", "typ": "spacer" if m["rodzaj"] == "spacer" else "kamera", "ujecia": uj,
+         "marka": marka, "elementy": elementy, "wyjscie": "wynik/rolka.mp4"}
+    if m["rodzaj"] == "spacer":
+        R["czas_przejscia"] = 0.35
+        R["dzwiek"] = {"glosnosc_ujec": 0, "efekty": True}
+        if m["pliki"].get("lektor"):
+            R["dzwiek"].update(lektor="zrodlo/" + m["pliki"]["lektor"], lektor_start=0.3)
+        if ma_lektor:
+            R["napisy"] = {"plik": "slowa_lektor.json"}
+            R["styl_napisow"] = dict(STYL_NAPISOW.get(styl, {}))
+    else:
+        R["kolor"] = {"kontrast": 1.06, "nasycenie": 1.1, "dodatkowe": "colorbalance=rs=0.02:bs=-0.03:rh=0.03:bh=-0.03"}
+        R["dzwiek"] = {"glosnosc_ujec": 1.0, "czyszczenie": True, "efekty": True, "glosnosc_efektow": 0.3}
+        if uj and not uj[-1].get("stopklatka"):
+            uj[-1]["stopklatka"] = 2.0
+        if ma_slowa:
+            R["napisy"] = {"plik": "slowa.json", "ze_zrodla": True}
+            R["styl_napisow"] = dict(STYL_NAPISOW.get(styl, {}))
+    if m["pliki"].get("muzyka"):
+        R["dzwiek"].update(muzyka="zrodlo/" + m["pliki"]["muzyka"], glosnosc_muzyki=0.12 if m["rodzaj"] != "spacer" else 0.35)
+    return R
+
+
+def tekst_z_czasami(slowa, ujecia):
+    return " ".join(f"{w['slowo']}@{w['od']:.1f}" for w in (slowa or []))
+
+
+PROMPT_CIECIE = """Jesteś montażystą rolek. Poniżej transkrypcja nagrania słowo po słowie. Każde słowo ma numer w nawiasie,
+a słowa poprzedzone ~ są teraz wycięte. Uwaga od autora: {uwaga}
+
+Transkrypcja:
+{tekst}
+
+Popraw listę wyciętych słów zgodnie z uwagą. Zasady: wycinaj nieudane podejścia (zostaw ostatnie dobre), wypełniacze
+i pomyłki; nie wycinaj pojedynczych słów ze środka zdania, jeśli zdanie straci sens. Odpowiedz WYŁĄCZNIE JSON-em:
+{{"usun": [numery słów do wycięcia], "dlaczego": "jedno zdanie po polsku"}}"""
+
+PROMPT_PLAN = """Jesteś montażystą rolek o nieruchomościach. Poprawiasz plan ekranów rolki (JSON dla silnika montażu).
+Uwaga od autora: {uwaga}
+
+Dane oferty (liczby wolno brać TYLKO stąd albo z tego, co pada w nagraniu): {oferta}
+
+Zasady z poprzednich poprawek (lekcje.md):
+{lekcje}
+
+Transkrypcja z czasami (słowo@sekunda nagrania źródłowego): {tekst}
+
+Obecny plan: {plan}
+
+Typy elementów silnika: hook(tekst,podtekst), etykieta(tekst,opis,ikona), parametry(karty:[{{wartosc,etykieta}}]), cena(kwota,dopisek),
+cta(tekst,podtekst), znak, winieta(pozycja,sila), duzy(tekst z | między liniami, nad, rozmiar, top, warstwa:"za", jasne_linie),
+naklejka(tekst,ikona,x,top), karta_info(tytul,opis,ikona,top,obrot), wyszukiwarka(tekst), lista(tytul,punkty:[{{tekst,od,ikona}}],podswietl_aktualny),
+slowo(tekst,podpis), pasek_postepu. Czasy: "z12.5" = sekunda nagrania źródłowego, "u3+0.2" = po wejściu 3. ujęcia, "koniec-2".
+Ikony (Lucide): sun, train-front, bus, paint-roller, car, school, trees, volume-x, eye, house, bath, bed, sofa, banknote, shield-check,
+map-pin, check, trash-2, compass, construction, building, building-2, handshake, megaphone, file-text, key, ruler, wallet, percent.
+W tekstach *gwiazdki* = kolor akcentu. Tekst w bezpiecznej strefie: top między 220 a 1400.
+
+Zwróć WYŁĄCZNIE poprawiony plan jako JSON o tej samej budowie (pomysl, sceny[{{nazwa,od,do,lektor,ekran,dlaczego,kadr,elementy}}], globalne).
+Zachowaj pola _id istniejących elementów, nowym nadaj nowe."""

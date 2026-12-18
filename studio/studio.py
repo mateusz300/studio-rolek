@@ -1,0 +1,1020 @@
+"""Studio rolek: lokalna aplikacja do montażu rolek o nieruchomościach (wzór: „Video Studio” z filmu).
+
+Uruchomienie:  python studio.py   (najlepiej pythonem z venv silnika, patrz uruchom_studio.bat)
+Otwiera http://127.0.0.1:8670 w przeglądarce. Działa tylko na tym komputerze.
+
+Pod spodem woła silnik rolek (montuj.py, transkrybuj.py, plan_ciec.py). Bez dodatkowych bibliotek:
+serwer to sama biblioteka standardowa Pythona.
+"""
+import json, os, re, shutil, subprocess, sys, threading, time, traceback, webbrowser, pathlib, urllib.parse, mimetypes
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+TU = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(TU))
+import plan as P  # noqa: E402  (logika planu ekranów i cięcia, bez zależności)
+
+KONFIG_PLIK = TU / "studio.json"
+DOMYSLNA_KONFIG = {"port": 8670, "silnik": "", "python": "", "dane": "rolki", "claude": "claude", "otworz_przegladarke": True}
+
+
+def konfig():
+    k = dict(DOMYSLNA_KONFIG)
+    if KONFIG_PLIK.exists():
+        k.update(json.loads(KONFIG_PLIK.read_text(encoding="utf-8")))
+    return k
+
+
+K = konfig()
+
+
+def znajdz_silnik():
+    kand = [K.get("silnik"), os.environ.get("SILNIK"), TU.parent / "silnik", TU.parent, pathlib.Path.home() / "silnik-rolek" / "silnik",
+            pathlib.Path.home() / "silnik-rolek"]
+    for k in kand:
+        if k and (pathlib.Path(k) / "skrypty" / "montuj.py").exists():
+            return pathlib.Path(k).resolve()
+    return None
+
+
+SILNIK = znajdz_silnik()
+PYTHON = K.get("python") or sys.executable
+DANE = (TU / K["dane"]).resolve()
+DANE.mkdir(parents=True, exist_ok=True)
+WEB = TU / "web"
+BLOKADA = threading.Lock()
+ZADANIA = {}  # id rolki -> wątek
+NOWA_LINIA = "\n"
+if os.name == "nt":  # okna konsoli dla podprocesów nie wyskakują
+    UKRYJ = {"creationflags": 0x08000000}
+else:
+    UKRYJ = {}
+
+ETAPY = ["nagranie", "ciecie", "plan", "podglad", "render", "gotowy"]
+NAZWY_ETAPOW = {"nagranie": "Nagranie", "ciecie": "Cięcie", "plan": "Plan ekranów", "podglad": "Podgląd", "render": "Render", "gotowy": "Gotowa rolka"}
+
+
+# ---------------------------------------------------------------- pomocnicze
+def teraz():
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def czytaj(p, dom=None):
+    p = pathlib.Path(p)
+    if not p.exists():
+        return dom
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def zapisz_json(p, d):
+    p = pathlib.Path(p)
+    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def folder(rid):
+    f = (DANE / rid).resolve()
+    if DANE not in f.parents:
+        raise ValueError("zła rolka")
+    return f
+
+
+def meta(rid):
+    return czytaj(folder(rid) / "studio.json")
+
+
+def zapisz_meta(m):
+    with BLOKADA:
+        zapisz_json(folder(m["id"]) / "studio.json", m)
+
+
+def zmien(rid, fn):
+    with BLOKADA:
+        p = folder(rid) / "studio.json"
+        m = czytaj(p)
+        fn(m)
+        zapisz_json(p, m)
+        return m
+
+
+def log(rid, tekst):
+    with open(folder(rid) / "log.txt", "a", encoding="utf-8") as f:
+        f.write(f"[{time.strftime('%H:%M:%S')}] {tekst}\n")
+
+
+def uruchom(rid, cmd, cwd=None, env=None, cichy=False):
+    """Uruchamia polecenie, przepisuje jego wyjście do logu rolki. Zwraca stdout."""
+    log(rid, "$ " + " ".join(str(c) if "\n" not in str(c) else "<skrypt>" for c in cmd[:4]) + (" ..." if len(cmd) > 4 else ""))
+    e = dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {}))
+    p = subprocess.Popen([str(c) for c in cmd], cwd=cwd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         encoding="utf-8", errors="replace", **UKRYJ)
+    wyj = []
+    linia = ""
+    for znak in iter(lambda: p.stdout.read(1), ""):
+        if znak in "\r\n":
+            if linia.strip():
+                wyj.append(linia)
+                if not cichy or not linia.strip()[:1] in '[]{}"0123456789-':
+                    log(rid, "  " + linia.strip()[:300])
+            linia = ""
+        else:
+            linia += znak
+        if czy_anulowana(rid):
+            p.kill()
+            raise Anulowano()
+    if linia.strip():
+        wyj.append(linia); log(rid, "  " + linia.strip()[:300])
+    p.wait()
+    if p.returncode:
+        ost = next((l.strip() for l in reversed(wyj) if l.strip() and not l.strip().startswith(("File ", "Traceback", "^", "~"))), "")
+        raise RuntimeError(f"{pathlib.Path(str(cmd[1] if str(cmd[0]) == str(PYTHON) else cmd[0])).name} zakończył się błędem: {ost[:200] or 'kod ' + str(p.returncode)}")
+    return "\n".join(wyj)
+
+
+def wynik(cmd):
+    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", **UKRYJ)
+    return r
+
+
+class Anulowano(Exception):
+    pass
+
+
+def czy_anulowana(rid):
+    return (folder(rid) / "ANULUJ").exists()
+
+
+def info_pliku(p):
+    r = wynik(["ffprobe", "-v", "error", "-show_entries", "format=duration,size:stream=codec_type,width,height,color_transfer,r_frame_rate",
+               "-of", "json", str(p)])
+    try:
+        d = json.loads(r.stdout)
+    except Exception:
+        return {}
+    v = next((s for s in d.get("streams", []) if s.get("codec_type") == "video"), {})
+    return {"czas": float(d.get("format", {}).get("duration", 0) or 0), "rozmiar": int(d.get("format", {}).get("size", 0) or 0),
+            "szer": v.get("width"), "wys": v.get("height"), "hdr": v.get("color_transfer") in ("arib-std-b67", "smpte2084"), "transfer": v.get("color_transfer"),
+            "dzwiek": any(s.get("codec_type") == "audio" for s in d.get("streams", [])), "obraz": bool(v)}
+
+
+TONEMAP = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+           "zscale=t=bt709:m=bt709:r=tv,format=yuv420p,")
+
+
+def kopia_podgladowa(rid, src, cel):
+    """Lekka kopia 540x960 H.264 do odtwarzania w przeglądarce (z poprawką kolorów HDR)."""
+    inf = info_pliku(src)
+    baza = "scale=540:960:force_original_aspect_ratio=increase,crop=540:960,fps=30"
+    tm = TONEMAP.replace("zscale=t=linear", f"zscale=tin={inf.get('transfer') or 'arib-std-b67'}:pin=bt2020:min=bt2020nc:t=linear", 1)
+    for vf in ([tm + baza, baza] if inf.get("hdr") else [baza]):
+        try:
+            uruchom(rid, ["ffmpeg", "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
+                          "-crf", "26", "-g", "15", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", cel])
+            break
+        except RuntimeError:
+            if vf == baza:
+                raise
+            log(rid, "Korekta HDR się nie udała, robię kopię podglądową bez niej.")
+    uruchom(rid, ["ffmpeg", "-y", "-v", "error", "-ss", str(min(1.0, inf.get("czas", 2) / 2)), "-i", cel, "-frames:v", "1", "-q:v", "4",
+                  str(pathlib.Path(cel).with_suffix(".jpg"))])
+
+
+# ---------------------------------------------------------------- rolki
+def nowe_id(tytul):
+    istn = [int(m.group(1)) for d in DANE.iterdir() if (m := re.match(r"(\d+)-", d.name))]
+    nr = max(istn, default=0) + 1
+    slug = re.sub(r"[^a-z0-9]+", "-", P.bez_ogonkow(tytul.lower())).strip("-")[:40] or "rolka"
+    return nr, f"{nr:03d}-{slug}"
+
+
+def utworz(dane):
+    tytul = (dane.get("tytul") or "").strip() or "Nowa rolka"
+    nr, rid = nowe_id(tytul)
+    f = DANE / rid
+    (f / "zrodlo").mkdir(parents=True)
+    m = {
+        "id": rid, "nr": nr, "tytul": tytul, "utworzona": teraz(),
+        "rodzaj": dane.get("rodzaj", "kamera"), "format": dane.get("format", "9:16"),
+        "styl": dane.get("styl", "kinowy"), "kolor_akcent": dane.get("kolor_akcent", ""),
+        "oferta": dane.get("oferta", {}), "scenariusz": dane.get("scenariusz", {"tryb": "nagranie", "sceny": []}),
+        "firma": dane.get("firma", "claude"), "model": dane.get("model", "opus"), "effort": dane.get("effort", "medium"), "tryb_pracy": dane.get("tryb_pracy", "kontrolne"),
+        "pliki": {"nagranie": None, "ujecia": [], "lektor": None, "muzyka": None},
+        "etapy": {e: {"stan": "czeka"} for e in ETAPY}, "stan": "szkic", "czeka_od": None, "notatka": "", "poprawki": [], "wersje": [],
+    }
+    zapisz_json(f / "studio.json", m)
+    return m
+
+
+def lista_rolek():
+    out = []
+    for d in sorted(DANE.iterdir(), reverse=True):
+        m = czytaj(d / "studio.json")
+        if m:
+            out.append(skrot(m))
+    return out
+
+
+def skrot(m):
+    f = folder(m["id"])
+    min_ = None
+    for kand in ["wynik/rolka_kontrola.jpg", "zrodlo/podglad.jpg"] + [f"zrodlo/{u['podglad']}".replace(".mp4", ".jpg") for u in m["pliki"].get("ujecia", []) if u.get("podglad")]:
+        if (f / kand).exists():
+            min_ = kand if not kand.endswith("kontrola.jpg") else None
+            if min_:
+                break
+    return {k: m.get(k) for k in ("id", "nr", "tytul", "rodzaj", "styl", "stan", "czeka_od", "utworzona", "format")} | {
+        "miniatura": min_, "etap": aktualny_etap(m), "gotowa": (f / "wynik" / "rolka.mp4").exists()}
+
+
+def aktualny_etap(m):
+    for e in ETAPY:
+        if m["etapy"][e]["stan"] != "zaakceptowane":
+            return e
+    return "gotowy"
+
+
+def ustaw_etap(rid, etap, stan, **kw):
+    def fn(m):
+        m["etapy"][etap].update(stan=stan, **kw)
+        if stan == "do_decyzji":
+            m["stan"] = "czeka"; m["czeka_od"] = teraz()
+        elif stan == "pracuje":
+            m["stan"] = "pracuje"; m["czeka_od"] = None
+        elif stan == "blad":
+            m["stan"] = "blad"
+    return zmien(rid, fn)
+
+
+# ---------------------------------------------------------------- etapy (automat)
+def automat(rid, od_etapu=None):
+    """Prowadzi rolkę przez etapy aż do punktu kontrolnego (albo do końca w trybie YOLO)."""
+    try:
+        (folder(rid) / "ANULUJ").unlink(missing_ok=True)
+        while True:
+            m = meta(rid)
+            e = od_etapu or aktualny_etap(m)
+            od_etapu = None
+            st = m["etapy"][e]["stan"]
+            if st == "do_decyzji":
+                if m["tryb_pracy"] == "yolo" and e != "gotowy":
+                    log(rid, f"YOLO: akceptuję etap {NAZWY_ETAPOW[e]}")
+                    akceptuj(rid, e, w_watku=True)
+                    continue
+                return
+            ustaw_etap(rid, e, "pracuje", od=teraz())
+            log(rid, f"== {NAZWY_ETAPOW[e]} ==")
+            KROKI[e](rid)
+            m = meta(rid)
+            if m["etapy"][e]["stan"] == "pracuje":
+                ustaw_etap(rid, e, "do_decyzji", gotowe=teraz())
+    except Anulowano:
+        log(rid, "Przerwano.")
+        zmien(rid, lambda m: m.update(stan="anulowana"))
+    except Exception as ex:
+        log(rid, "BŁĄD: " + str(ex))
+        log(rid, traceback.format_exc()[-1500:])
+        e = aktualny_etap(meta(rid))
+        ustaw_etap(rid, e, "blad", blad=str(ex))
+    finally:
+        ZADANIA.pop(rid, None)
+
+
+def start_automatu(rid, od_etapu=None):
+    if rid in ZADANIA and ZADANIA[rid].is_alive():
+        return False
+    t = threading.Thread(target=automat, args=(rid, od_etapu), daemon=True)
+    ZADANIA[rid] = t
+    t.start()
+    return True
+
+
+def krok_nagranie(rid):
+    m = meta(rid); f = folder(rid)
+    pl = m["pliki"]
+    if m["rodzaj"] in ("kamera", "porada"):
+        if not pl.get("nagranie"):
+            raise RuntimeError("Brak nagrania. Dodaj plik na ekranie rolki.")
+        src = f / "zrodlo" / pl["nagranie"]
+        inf = info_pliku(src)
+        if not inf.get("obraz"):
+            raise RuntimeError("Tego pliku nie da się odczytać jako wideo.")
+        kopia_podgladowa(rid, src, f / "zrodlo" / "podglad.mp4")
+        if inf.get("hdr"):
+            sdr_w_tle(rid, [src])
+        zmien(rid, lambda m: m["pliki"].update(info=inf))
+    else:
+        if not pl.get("ujecia"):
+            raise RuntimeError("Brak ujęć mieszkania. Dodaj pliki na ekranie rolki.")
+        for i, u in enumerate(pl["ujecia"]):
+            src = f / "zrodlo" / u["plik"]
+            u["info"] = info_pliku(src)
+            u["podglad"] = f"podglad_u{i + 1}.mp4"
+            kopia_podgladowa(rid, src, f / "zrodlo" / u["podglad"])
+        hdr = [f / "zrodlo" / u["plik"] for u in pl["ujecia"] if u["info"].get("hdr")]
+        if hdr:
+            sdr_w_tle(rid, hdr)
+        zmien(rid, lambda m: m["pliki"].update(ujecia=pl["ujecia"]))
+    # nagranie nie wymaga decyzji: od razu akceptujemy
+    ustaw_etap(rid, "nagranie", "zaakceptowane", gotowe=teraz())
+
+
+def transkrypcja(rid, src, cel):
+    if cel.exists():
+        log(rid, f"Transkrypcja już jest ({cel.name}), pomijam.")
+        return czytaj(cel)
+    if not SILNIK:
+        raise RuntimeError("Nie znalazłem silnika rolek (skrypty/montuj.py). Ustaw ścieżkę w studio.json.")
+    log(rid, "Transkrypcja Whisper (lokalnie). Na Twoim komputerze to ok. 3 min na minutę nagrania.")
+    uruchom(rid, [PYTHON, SILNIK / "skrypty" / "transkrybuj.py", src, cel], cwd=SILNIK)
+    return czytaj(cel)
+
+
+def krok_ciecie(rid):
+    m = meta(rid); f = folder(rid)
+    if m["rodzaj"] in ("kamera", "porada"):
+        slowa = transkrypcja(rid, f / "zrodlo" / m["pliki"]["nagranie"], f / "slowa.json")
+        sceny_tekst = " ".join(s.get("lektor", "") for s in m["scenariusz"].get("sceny", []))
+        usun, powody = P.propozycja_usuniec(slowa, sceny_tekst)
+        zapisz_json(f / "ciecie.json", {"usun": sorted(usun), "powody": powody, "auto": sorted(usun)})
+        przelicz_ciecie(rid)
+    else:
+        # spacer: tekst lektora (z oferty albo od Ciebie) + ujęcia po kolei
+        if not (f / "lektor_tekst.txt").exists():
+            tekst = P.tekst_lektora(m)
+            (f / "lektor_tekst.txt").write_text(tekst, encoding="utf-8")
+        slowa = None
+        if m["pliki"].get("lektor"):
+            slowa = transkrypcja(rid, f / "zrodlo" / m["pliki"]["lektor"], f / "slowa_lektor.json")
+        uj = czytaj(f / "ujecia.json") or P.ujecia_spaceru(m, slowa)
+        zapisz_json(f / "ujecia.json", uj)
+        zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, slowa)))
+
+
+def przelicz_ciecie(rid):
+    """Z listy słów do usunięcia robi plan cięć (plan_ciec.py: cięcia w ciszy, jump cuty z przybliżeniem)."""
+    m = meta(rid); f = folder(rid)
+    slowa = czytaj(f / "slowa.json")
+    c = czytaj(f / "ciecie.json")
+    zostaw = P.zakresy_do_zostawienia(slowa, set(c["usun"]))
+    if not zostaw:
+        raise RuntimeError("Po cięciu nic nie zostaje.")
+    zak = ",".join(f"{a:.2f}-{b:.2f}" for a, b in zostaw)
+    out = uruchom(rid, [PYTHON, SILNIK / "skrypty" / "plan_ciec.py", f / "slowa.json", f / "zrodlo" / m["pliki"]["nagranie"],
+                        "--zostaw", zak, "--srodek", "0.5,0.38"], cwd=SILNIK, cichy=True)
+    js = out[out.index("["): out.rindex("]") + 1]
+    uj = json.loads(js)
+    for u in uj:
+        u["plik"] = "zrodlo/" + pathlib.Path(u["plik"]).name
+    zapisz_json(f / "ujecia.json", uj)
+    przed = m["pliki"].get("info", {}).get("czas") or (slowa[-1]["do"] if slowa else 0)
+    po = sum(u["do"] - u["od"] for u in uj)
+    st = {"przed": round(przed, 1), "po": round(po, 1), "ujec": len(uj),
+          "pomylki": sum(1 for p in c["powody"].values() if p in ("dubel", "pomyłka")),
+          "wypelniacze": sum(1 for p in c["powody"].values() if p == "wypełniacz"),
+          "pauzy": max(0, len(uj) - 1), "usuniete_slowa": len(c["usun"])}
+    zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=st))
+
+
+def krok_plan(rid):
+    m = meta(rid); f = folder(rid)
+    if not (f / "plan.json").exists():
+        slowa = czytaj(f / "slowa.json") if m["rodzaj"] != "spacer" else czytaj(f / "slowa_lektor.json")
+        uj = czytaj(f / "ujecia.json")
+        plan = P.plan_ekranow(m, uj, slowa)
+        zapisz_json(f / "plan.json", plan)
+    zbuduj_rolke(rid)
+    os_czasu(rid)
+
+
+def zbuduj_rolke(rid):
+    m = meta(rid); f = folder(rid)
+    plan = czytaj(f / "plan.json")
+    uj = czytaj(f / "ujecia.json")
+    R = P.rolka_json(m, uj, plan, (f / "slowa.json").exists(), (f / "slowa_lektor.json").exists())
+    (f / "wynik").mkdir(exist_ok=True)
+    zapisz_json(f / "rolka.json", R)
+    return R
+
+
+SDR = {}  # id rolki -> wątek, który robi kopię SDR nagrań HDR (silnik: montuj.sdr)
+
+
+def sdr_w_tle(rid, pliki):
+    """Kopia SDR nagrania z telefonu (HDR) od razu po imporcie, równolegle z transkrypcją.
+    Na Surface trwa kilka minut; bez tego pierwsze przeliczenie planu by na nią czekało."""
+    if not SILNIK:
+        return
+    kod = ("import sys, pathlib; sys.path.insert(0, sys.argv[1]); import montuj\n"
+           "for p in sys.argv[2:]: print('SDR gotowe:', pathlib.Path(str(montuj.sdr(p))).name, flush=True)")
+
+    def praca():
+        try:
+            log(rid, "Kopia SDR nagrania (kolory z HDR) w tle...")
+            uruchom(rid, [PYTHON, "-c", kod, SILNIK / "skrypty", *pliki], cwd=SILNIK)
+        except Exception as ex:
+            log(rid, f"Kopia SDR się nie udała ({ex}). Silnik spróbuje przy renderze.")
+    t = threading.Thread(target=praca, daemon=True)
+    SDR[rid] = t
+    t.start()
+
+
+def czekaj_na_sdr(rid):
+    t = SDR.get(rid)
+    if t and t.is_alive():
+        log(rid, "Czekam, aż skończy się kopia SDR nagrania...")
+        while t.is_alive():
+            t.join(2)
+            if czy_anulowana(rid):
+                raise Anulowano()
+
+
+def os_czasu(rid):
+    czekaj_na_sdr(rid)
+    f = folder(rid)
+    uruchom(rid, [PYTHON, SILNIK / "skrypty" / "montuj.py", f / "rolka.json", "--os", f / "os.json"], cwd=SILNIK)
+
+
+def krok_podglad(rid):
+    # podgląd na żywo liczy przeglądarka (nagranie + plansze HTML), tu tylko odświeżamy oś czasu
+    zbuduj_rolke(rid)
+    os_czasu(rid)
+
+
+def krok_render(rid):
+    f = folder(rid)
+    zbuduj_rolke(rid)
+    w = f / "wynik" / "rolka.mp4"
+    if w.exists():
+        nr = len(list((f / "wynik").glob("rolka_v*.mp4"))) + 1
+        shutil.move(str(w), str(f / "wynik" / f"rolka_v{nr}.mp4"))
+    czekaj_na_sdr(rid)
+    t0 = time.time()
+    plik_rolki = f / "rolka.json"
+    if meta(rid).get("render_tryb") == "szybki":  # bez wycinania tła: wszystko na wierzchu, ok. 2x szybciej
+        r = czytaj(plik_rolki)
+        for e in r.get("elementy", []):
+            e.pop("warstwa", None)
+        if isinstance(r.get("styl_napisow"), dict):
+            r["styl_napisow"].pop("warstwa", None)
+        plik_rolki = f / "rolka_szybki.json"
+        zapisz_json(plik_rolki, r)
+        log(rid, "Szybki render: bez wycinania tła (napisy na wierzchu).")
+    uruchom(rid, [PYTHON, SILNIK / "skrypty" / "montuj.py", plik_rolki], cwd=SILNIK)
+    kontrola = kontrola_techniczna(rid, w)
+    zmien(rid, lambda m: (m["etapy"]["render"].update(czas_renderu=round(time.time() - t0)), m["etapy"]["gotowy"].update(kontrola=kontrola)))
+    ustaw_etap(rid, "render", "zaakceptowane", gotowe=teraz())
+    ustaw_etap(rid, "gotowy", "do_decyzji")
+
+
+def kontrola_techniczna(rid, plik):
+    wyn = []
+    inf = info_pliku(plik)
+    wyn.append({"co": "Plik i długość", "ok": inf.get("czas", 0) > 1, "wynik": f"{inf.get('czas', 0):.1f} s, {inf.get('rozmiar', 0) / 1e6:.1f} MB"})
+    wyn.append({"co": "Format", "ok": (inf.get("szer"), inf.get("wys")) == (1080, 1920), "wynik": f"{inf.get('szer')}×{inf.get('wys')}"})
+    r = wynik(["ffmpeg", "-i", plik, "-af", "ebur128", "-f", "null", "-"]).stderr
+    lufs = re.findall(r"I:\s+(-?[\d.]+) LUFS", r)
+    L = float(lufs[-1]) if lufs else None
+    wyn.append({"co": "Głośność", "ok": L is not None and abs(L + 14) <= 1, "wynik": f"{L:.1f} LUFS" if L is not None else "brak dźwięku"})
+    r = wynik(["ffmpeg", "-i", plik, "-vf", "blackdetect=d=0.15:pix_th=0.08", "-an", "-f", "null", "-"]).stderr
+    czarne = re.findall(r"black_start:([\d.]+)", r)
+    wyn.append({"co": "Czarne klatki", "ok": not czarne, "wynik": "brak" if not czarne else "od " + ", ".join(f"{float(c):.1f} s" for c in czarne[:3])})
+    r = wynik(["ffmpeg", "-i", plik, "-vf", "freezedetect=n=0.001:d=2", "-an", "-f", "null", "-"]).stderr
+    zam = re.findall(r"freeze_start: ([\d.]+)", r)
+    wyn.append({"co": "Zamrożony obraz (ponad 2 s)", "ok": True, "wynik": "brak" if not zam else "od " + ", ".join(f"{float(c):.1f} s" for c in zam[:3]) + " (stopklatka?)"})
+    m = meta(rid)
+    wyn.append({"co": "Strefy Instagrama", "ok": True, "wynik": "plansze w bezpiecznej strefie silnika (220 px góra, 480 px dół)"})
+    if m["oferta"].get("cena"):
+        wyn.append({"co": "Cena z „zł” i spacjami", "ok": bool(re.search(r"\d{1,3}( \d{3})+ zł", P.cena_tekst(m["oferta"]["cena"]))), "wynik": P.cena_tekst(m["oferta"]["cena"])})
+    return wyn
+
+
+def krok_gotowy(rid):
+    pass
+
+
+KROKI = {"nagranie": krok_nagranie, "ciecie": krok_ciecie, "plan": krok_plan, "podglad": krok_podglad, "render": krok_render, "gotowy": krok_gotowy}
+
+
+def akceptuj(rid, etap, w_watku=False):
+    m = meta(rid)
+    if m["etapy"][etap]["stan"] != "do_decyzji":
+        raise ValueError("Ten etap nie czeka na decyzję.")
+    ustaw_etap(rid, etap, "zaakceptowane", zaakceptowane=teraz())
+    if etap == "gotowy":
+        zmien(rid, lambda m: m.update(stan="gotowe", czeka_od=None))
+        return
+    if not w_watku:
+        start_automatu(rid)
+
+
+def cofnij_do(rid, etap):
+    """Otwiera ponownie etap (i kasuje akceptację kolejnych)."""
+    def fn(m):
+        i = ETAPY.index(etap)
+        for e in ETAPY[i:]:
+            m["etapy"][e] = {"stan": "czeka"}
+        m["stan"] = "pracuje"
+    zmien(rid, fn)
+
+
+# ---------------------------------------------------------------- Claude (poprawki słowami)
+FIRMY = {
+    "claude": {"nazwa": "Claude", "firma": "Anthropic", "cmd": "claude", "modele": [["opus", "Opus 5.5", "najmocniejszy"], ["sonnet", "Sonnet 5.5", "szybszy"]]},
+    "gpt": {"nazwa": "GPT", "firma": "OpenAI", "cmd": "codex", "modele": [["", "domyślny w Codex", "z Twojego planu ChatGPT"]]},
+    "gemini": {"nazwa": "Gemini", "firma": "Google", "cmd": "gemini", "modele": [["pro", "Gemini Pro", "najmocniejszy"], ["flash", "Gemini Flash", "szybszy"], ["auto", "auto", "wybiera sam"]]},
+}
+
+
+def polecenie_ai(firma):
+    return shutil.which((K.get("polecenia") or {}).get(firma) or FIRMY[firma]["cmd"])
+
+
+def claude_dostepny():
+    return any(polecenie_ai(f) for f in FIRMY)
+
+
+def zapytaj_claude(rid, polecenie, model, firma="claude", effort="medium"):
+    """Pyta wybrany model przez jego program w terminalu (Claude Code, Codex, Gemini CLI), na Twojej subskrypcji.
+    Polecenie idzie przez standardowe wejście (długie transkrypcje nie mieszczą się w linii poleceń Windows)."""
+    exe = polecenie_ai(firma)
+    if not exe:
+        raise RuntimeError(f"Nie znalazłem programu {FIRMY[firma]['cmd']} ({FIRMY[firma]['nazwa']}). Wybierz inną firmę albo zainstaluj go.")
+    f = folder(rid)
+    if firma == "claude":
+        cmd = [exe, "-p", "--output-format", "text"] + (["--model", model] if model else [])
+    elif firma == "gpt":
+        cmd = [exe, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "-o", str(f / "odpowiedz_ai.txt"),
+               "-c", f"model_reasoning_effort={effort if effort in ('low', 'medium', 'high', 'xhigh') else 'high'}"] + (["-m", model] if model else []) + ["-"]
+    else:
+        cmd = [exe, "-p", "Wykonaj polecenie podane na wejściu.", "-o", "text"] + (["-m", model] if model else [])
+    log(rid, f"{FIRMY[firma]['nazwa']} {model or ''}: " + polecenie[:140].replace("\n", " ") + "...")
+    r = subprocess.run(cmd, input=polecenie, cwd=f, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800, **UKRYJ)
+    if r.returncode:
+        raise RuntimeError(f"{FIRMY[firma]['nazwa']} zakończył się błędem: " + (r.stderr or r.stdout)[-400:])
+    if firma == "gpt" and (f / "odpowiedz_ai.txt").exists():
+        return (f / "odpowiedz_ai.txt").read_text(encoding="utf-8")
+    return r.stdout
+
+
+def wyciagnij_json(tekst):
+    m = re.search(r"```(?:json)?\s*(.*?)```", tekst, re.S)
+    t = m.group(1) if m else tekst
+    a = min([i for i in (t.find("{"), t.find("[")) if i >= 0], default=-1)
+    if a < 0:
+        raise ValueError("Claude nie zwrócił JSON-a")
+    return json.loads(t[a: max(t.rfind("}"), t.rfind("]")) + 1])
+
+
+def poprawka(rid, etap, uwaga):
+    """„Poproś o poprawki”: Claude poprawia cięcie albo plan ekranów według uwagi."""
+    m = meta(rid); f = folder(rid)
+    zmien(rid, lambda m: m["poprawki"].append({"kiedy": teraz(), "etap": etap, "uwaga": uwaga}))
+    ustaw_etap(rid, etap, "pracuje")
+    try:
+        if etap == "ciecie" and m["rodzaj"] != "spacer":
+            slowa = czytaj(f / "slowa.json"); c = czytaj(f / "ciecie.json")
+            tekst = " ".join(f"[{i}]{'~' if i in c['usun'] else ''}{w['slowo']}" for i, w in enumerate(slowa))
+            odp = zapytaj_claude(rid, P.PROMPT_CIECIE.format(uwaga=uwaga, tekst=tekst), m["model"], m.get("firma", "claude"), m.get("effort"))
+            nowe = wyciagnij_json(odp)
+            c["usun"] = sorted(int(i) for i in nowe["usun"])
+            for i in c["usun"]:
+                c["powody"].setdefault(str(i), "Claude")
+            zapisz_json(f / "ciecie.json", c)
+            przelicz_ciecie(rid)
+        elif etap in ("plan", "podglad", "gotowy"):
+            plan = czytaj(f / "plan.json")
+            lekcje = (SILNIK / "lekcje.md").read_text(encoding="utf-8") if SILNIK and (SILNIK / "lekcje.md").exists() else ""
+            slowa = czytaj(f / "slowa.json") or czytaj(f / "slowa_lektor.json") or []
+            os_ = czytaj(f / "os.json") or {}
+            tekst = P.tekst_z_czasami(slowa, os_.get("ujecia", []))
+            ik = ", ".join(sorted(p.stem for p in (SILNIK / "szablony" / "ikony").glob("*.svg"))) if SILNIK else ""
+            odp = zapytaj_claude(rid, P.PROMPT_PLAN.format(uwaga=uwaga, plan=json.dumps(plan, ensure_ascii=False), lekcje=lekcje + ("\nDostępne ikony (tylko te nazwy): " + ik if ik else ""),
+                                                            tekst=tekst, oferta=json.dumps(m["oferta"], ensure_ascii=False)), m["model"], m.get("firma", "claude"), m.get("effort"))
+            nowy = wyciagnij_json(odp)
+            if "sceny" not in nowy:
+                raise ValueError("Odpowiedź Claude nie ma pola „sceny”.")
+            ikony = {p.stem for p in (SILNIK / "szablony" / "ikony").glob("*.svg")} if SILNIK else set()
+            for s_ in nowy.get("sceny", []) + [{"elementy": nowy.get("globalne", [])}]:
+                for e_ in s_.get("elementy", []):
+                    if ikony and e_.get("ikona") and e_["ikona"] not in ikony:
+                        log(rid, f"Ikona „{e_['ikona']}” nie istnieje w silniku, daję „check”.")
+                        e_["ikona"] = "check"
+                    for pk in e_.get("punkty") or []:
+                        if isinstance(pk, dict) and ikony and pk.get("ikona") and pk["ikona"] not in ikony:
+                            pk["ikona"] = "check"
+            zapisz_json(f / "plan_poprzedni.json", plan)
+            zapisz_json(f / "plan.json", nowy)
+            try:
+                zbuduj_rolke(rid); os_czasu(rid)
+            except Exception:  # silnik nie przyjął planu od modelu: przywracamy poprzedni
+                zapisz_json(f / "plan.json", plan)
+                zbuduj_rolke(rid); os_czasu(rid)
+                raise
+            if etap == "gotowy":  # poprawka gotowej rolki: wracamy do podglądu
+                cofnij_do(rid, "podglad")
+                ustaw_etap(rid, "plan", "zaakceptowane")
+                ustaw_etap(rid, "podglad", "do_decyzji")
+                return
+        ustaw_etap(rid, etap, "do_decyzji")
+    except Exception as ex:
+        log(rid, "BŁĄD poprawki: " + str(ex))
+        ustaw_etap(rid, etap, "do_decyzji", blad_poprawki=str(ex))
+
+
+def zapisz_lekcje(uwaga):
+    if not SILNIK:
+        return
+    p = SILNIK / "lekcje.md"
+    with open(p, "a", encoding="utf-8") as fp:
+        fp.write(f"- (ze Studia, {time.strftime('%d.%m.%Y')}) {uwaga.strip()}\n")
+
+
+# ---------------------------------------------------------------- system
+def stan_systemu():
+    def jest(cmd):
+        return shutil.which(cmd) is not None
+    pyok = wynik([PYTHON, "-c", "import faster_whisper, numpy; print('ok')"]).stdout.strip() == "ok"
+    pw = SILNIK and (SILNIK / "node_modules" / "playwright").exists()
+    return {
+        "silnik": str(SILNIK) if SILNIK else None, "python": PYTHON, "dane": str(DANE),
+        "narzedzia": [
+            {"co": "Silnik rolek", "ok": bool(SILNIK), "opis": str(SILNIK) if SILNIK else "nie znaleziono (ustaw „silnik” w studio.json)"},
+            {"co": "ffmpeg", "ok": jest("ffmpeg") and jest("ffprobe"), "opis": "cięcie, kopie podglądowe, render"},
+            {"co": "Python silnika (Whisper, numpy)", "ok": pyok, "opis": PYTHON},
+            {"co": "Node.js", "ok": jest("node"), "opis": "render plansz HTML"},
+            {"co": "Playwright w silniku", "ok": bool(pw), "opis": "npm install w folderze silnika"},
+            *[{"co": f"{v['nazwa']} ({v['cmd']})", "ok": bool(polecenie_ai(k)), "opis": f"poprawki słowami przez {v['firma']} (opcjonalne)"} for k, v in FIRMY.items()],
+        ],
+    }
+
+
+STYLE = [
+    {"id": "kinowy", "nazwa": "Kinowy", "opis": "Duży napis za Tobą (wycięte tło), napisy po 1–2 słowa, karty z ikonami. Wzór: rolki by.annasem.",
+     "stan": "sprawdzony", "pasuje": "Ty w kadrze, porady", "czcionki": "Anton + Inter Tight + Instrument Serif", "akcent": "#EDBE52"},
+    {"id": "nowoczesny", "nazwa": "Karty w pokoju", "opis": "Białe karty z metrażem i atutami wjeżdżają obok Ciebie albo nad ujęciem.",
+     "stan": "po teście", "pasuje": "spacer, oferta", "czcionki": "Bricolage Grotesque + Manrope", "akcent": "#C8A46A"},
+    {"id": "premium", "nazwa": "Premium", "opis": "Spokojne przejścia, szerokie nagłówki, cena jako licznik.",
+     "stan": "szkic", "pasuje": "droższe mieszkania", "czcionki": "Unbounded + Manrope", "akcent": "#C8A46A"},
+    {"id": "klasyczny", "nazwa": "Klasyczny", "opis": "Pierwszy styl silnika: Montserrat, winiety, etykiety pomieszczeń.",
+     "stan": "sprawdzony", "pasuje": "spacer", "czcionki": "Montserrat + Inter", "akcent": "#C8A46A"},
+    {"id": "mocny", "nazwa": "Mocny", "opis": "Wielkie litery Anton w nagłówkach i napisach, dużo kontrastu.",
+     "stan": "szkic", "pasuje": "hooki, porady", "czcionki": "Anton + Inter Tight", "akcent": "#EDBE52"},
+]
+
+
+# ---------------------------------------------------------------- HTTP
+class H(BaseHTTPRequestHandler):
+    server_version = "StudioRolek/1"
+
+    def log_message(self, fmt, *a):
+        pass
+
+    def _json(self, d, kod=200):
+        b = json.dumps(d, ensure_ascii=False).encode("utf-8")
+        self.send_response(kod)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _cialo(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}") if n else {}
+
+    def _plik(self, p, cache=False):
+        p = pathlib.Path(p)
+        if not p.is_file():
+            return self._json({"blad": "nie ma pliku"}, 404)
+        typ = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+        if p.suffix in (".js", ".mjs"):
+            typ = "text/javascript"
+        rozm = p.stat().st_size
+        zak = self.headers.get("Range")
+        a, b = 0, rozm - 1
+        if zak and (mm := re.match(r"bytes=(\d*)-(\d*)", zak)):
+            if mm.group(1):
+                a = int(mm.group(1)); b = int(mm.group(2)) if mm.group(2) else rozm - 1
+            else:
+                a = rozm - int(mm.group(2))
+            b = min(b, rozm - 1)
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {a}-{b}/{rozm}")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", typ + ("; charset=utf-8" if typ.startswith("text/") else ""))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(b - a + 1))
+        self.send_header("Cache-Control", "max-age=3600" if cache else "no-cache")
+        self.end_headers()
+        with open(p, "rb") as fp:
+            fp.seek(a)
+            zostalo = b - a + 1
+            try:
+                while zostalo > 0:
+                    kaw = fp.read(min(1 << 20, zostalo))
+                    if not kaw:
+                        break
+                    self.wfile.write(kaw)
+                    zostalo -= len(kaw)
+            except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+                pass
+
+    def do_GET(self):
+        try:
+            self._get()
+        except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+            pass
+        except Exception as ex:
+            traceback.print_exc()
+            self._json({"blad": str(ex)}, 500)
+
+    def _get(self):
+        u = urllib.parse.urlparse(self.path)
+        sc = urllib.parse.unquote(u.path)
+        if sc in ("/", "/index.html"):
+            return self._plik(WEB / "index.html")
+        if sc.startswith("/web/"):
+            return self._plik(bezpiecznie(WEB, sc[5:]), cache=False)
+        if sc.startswith("/silnik/szablony/"):
+            if not SILNIK:
+                return self._json({"blad": "brak silnika"}, 404)
+            return self._plik(bezpiecznie(SILNIK / "szablony", sc[len("/silnik/szablony/"):]), cache=True)
+        if sc.startswith("/pliki/"):
+            rid, _, reszta = sc[7:].partition("/")
+            return self._plik(bezpiecznie(folder(rid), reszta))
+        if sc == "/api/rolki":
+            return self._json(lista_rolek())
+        if sc == "/api/system":
+            return self._json(stan_systemu())
+        if sc == "/api/wersja":
+            return self._json(wersja(sprawdz="sprawdz" in u.query))
+        if sc == "/api/firmy":
+            return self._json({k: dict(v, dostepny=bool(polecenie_ai(k))) for k, v in FIRMY.items()})
+        if sc == "/api/style":
+            return self._json(STYLE)
+        if sc == "/api/marka":
+            return self._json(czytaj(SILNIK / "marka" / "marka.json", {}) if SILNIK else {})
+        if sc == "/api/lekcje":
+            return self._json({"tekst": (SILNIK / "lekcje.md").read_text(encoding="utf-8") if SILNIK else ""})
+        if sc == "/api/koszty":
+            return self._json(koszty())
+        if m_ := re.fullmatch(r"/api/rolki/([\w-]+)", sc):
+            return self._json(pelna(m_.group(1)))
+        if m_ := re.fullmatch(r"/api/rolki/([\w-]+)/log", sc):
+            p = folder(m_.group(1)) / "log.txt"
+            linie = p.read_text(encoding="utf-8").splitlines()[-60:] if p.exists() else []
+            return self._json({"linie": linie})
+        return self._json({"blad": "nie ma takiej strony"}, 404)
+
+    def do_PUT(self):
+        try:
+            u = urllib.parse.urlparse(self.path)
+            q = urllib.parse.parse_qs(u.query)
+            if m_ := re.fullmatch(r"/api/rolki/([\w-]+)/plik", u.path):
+                return self._json(wgraj(self, m_.group(1), q.get("rola", ["nagranie"])[0], q.get("nazwa", ["plik.mp4"])[0]))
+            if u.path == "/api/marka":
+                d = self._cialo()
+                zapisz_json(SILNIK / "marka" / "marka.json", d)
+                return self._json({"ok": True})
+            return self._json({"blad": "nie ma takiej strony"}, 404)
+        except Exception as ex:
+            traceback.print_exc()
+            self._json({"blad": str(ex)}, 400)
+
+    def do_POST(self):
+        try:
+            u = urllib.parse.urlparse(self.path)
+            d = self._cialo()
+            if u.path == "/api/rolki":
+                return self._json(utworz(d))
+            if u.path == "/api/aktualizuj":
+                return self._json(aktualizuj())
+            if m_ := re.fullmatch(r"/api/rolki/([\w-]+)/akcja", u.path):
+                return self._json(akcja(m_.group(1), d))
+            return self._json({"blad": "nie ma takiej strony"}, 404)
+        except Exception as ex:
+            traceback.print_exc()
+            self._json({"blad": str(ex)}, 400)
+
+
+# ---------------------------------------------------------------- aktualizacje (git)
+def repo():
+    """Folder repozytorium (silnik/ + studio/), jeśli Studio jest z niego uruchomione."""
+    for p in [TU, *TU.parents]:
+        if (p / ".git").exists():
+            return p
+    return None
+
+
+def git(*args, timeout=120):
+    r = repo()
+    if not r or not shutil.which("git"):
+        return None
+    try:
+        return subprocess.run(["git", "-C", str(r), *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=timeout, **UKRYJ)
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def wersja(sprawdz=False):
+    w = {"repo": str(repo() or ""), "git": bool(shutil.which("git"))}
+    r = git("log", "-1", "--format=%h|%cd|%s", "--date=format:%d.%m.%Y %H:%M")
+    if not r or r.returncode:
+        w["wersja"] = "bez repozytorium"
+        return w
+    w["commit"], w["data"], w["opis"] = (r.stdout.strip().split("|", 2) + ["", ""])[:3]
+    w["wersja"] = f"{w['data']} ({w['commit']})"
+    if sprawdz:
+        f = git("fetch", "--quiet", timeout=60)
+        if not f or f.returncode:
+            w["blad"] = "Nie udało się połączyć z GitHubem" + (f": {f.stderr.strip()[:200]}" if f else "")
+        else:
+            n = git("rev-list", "--count", "HEAD..@{u}")
+            w["nowsze"] = int(n.stdout.strip() or 0) if n and not n.returncode else 0
+            lg = git("log", "--format=%cd · %s", "--date=format:%d.%m", "HEAD..@{u}", "-n", "15")
+            w["zmiany"] = lg.stdout.strip().splitlines() if lg and not lg.returncode else []
+    return w
+
+
+def aktualizuj():
+    if any(meta(d.name).get("stan") == "pracuje" for d in DANE.iterdir() if (d / "studio.json").exists()):
+        raise RuntimeError("Automat pracuje nad rolką. Zaktualizuj, gdy skończy.")
+    przed = wersja().get("commit")
+    if przed is None:
+        raise RuntimeError("Brak repozytorium albo programu git.")
+    # Twoje zmiany w plikach z repo (lekcje.md, marka.json) zapisuję jako lokalny commit (tylko na tym komputerze),
+    # żeby aktualizacja ich nie zgubiła i nie wstawiła znaczników konfliktu.
+    st = git("status", "--porcelain", "--untracked-files=no")
+    if st and st.stdout.strip():
+        git("-c", "user.name=Studio rolek", "-c", "user.email=studio@localhost", "commit", "-qam", "Zmiany ze Studia (lekcje, marka)")
+    r = git("pull", "--rebase", timeout=300)
+    if r is None or r.returncode:
+        git("rebase", "--abort")
+        raise RuntimeError("Aktualizacja się nie udała, nic nie zmieniłem. " + ((r.stderr or r.stdout).strip()[-300:] if r else "Brak połączenia."))
+    po = wersja().get("commit")
+    if po != przed:  # Studio wyłącza się z kodem 3, a uruchom_studio.bat startuje je od nowa z nowym kodem
+        threading.Timer(1.0, lambda: os._exit(3)).start()
+    return {"zmieniono": po != przed, "wersja": wersja()["wersja"], "wyjscie": r.stdout.strip()[-500:]}
+
+
+def bezpiecznie(baza, rel):
+    p = (pathlib.Path(baza) / rel).resolve()
+    if pathlib.Path(baza).resolve() not in p.parents and p != pathlib.Path(baza).resolve():
+        raise ValueError("zła ścieżka")
+    return p
+
+
+def wgraj(h, rid, rola, nazwa):
+    f = folder(rid) / "zrodlo"
+    nazwa = re.sub(r"[^\w.\-]+", "_", pathlib.Path(nazwa).name)[-80:]
+    if rola == "ujecie":
+        nazwa = f"u{len(meta(rid)['pliki']['ujecia']) + 1:02d}_{nazwa}"
+    cel = f / nazwa
+    n = int(h.headers.get("Content-Length") or 0)
+    with open(cel, "wb") as fp:
+        zostalo = n
+        while zostalo > 0:
+            kaw = h.rfile.read(min(1 << 20, zostalo))
+            if not kaw:
+                break
+            fp.write(kaw); zostalo -= len(kaw)
+    inf = info_pliku(cel)
+
+    def fn(m):
+        if rola == "nagranie":
+            m["pliki"]["nagranie"] = nazwa; m["pliki"]["info"] = inf
+        elif rola == "ujecie":
+            m["pliki"]["ujecia"].append({"plik": nazwa, "info": inf})
+        elif rola == "lektor":
+            m["pliki"]["lektor"] = nazwa
+        elif rola == "muzyka":
+            m["pliki"]["muzyka"] = nazwa
+    zmien(rid, fn)
+    return {"ok": True, "plik": nazwa, "info": inf}
+
+
+def pelna(rid):
+    m = meta(rid); f = folder(rid)
+    m["pracuje"] = rid in ZADANIA and ZADANIA[rid].is_alive()
+    m["etap"] = aktualny_etap(m)
+    m["dane"] = {
+        "slowa": czytaj(f / "slowa.json") or czytaj(f / "slowa_lektor.json"),
+        "ciecie": czytaj(f / "ciecie.json"), "ujecia": czytaj(f / "ujecia.json"), "plan": czytaj(f / "plan.json"),
+        "os": czytaj(f / "os.json"), "lektor_tekst": (f / "lektor_tekst.txt").read_text(encoding="utf-8") if (f / "lektor_tekst.txt").exists() else None,
+        "wynik": "wynik/rolka.mp4" if (f / "wynik" / "rolka.mp4").exists() else None,
+        "kontrola": "wynik/rolka_kontrola.jpg" if (f / "wynik" / "rolka_kontrola.jpg").exists() else None,
+        "wersje": sorted(p.name for p in (f / "wynik").glob("rolka_v*.mp4")) if (f / "wynik").exists() else [],
+    }
+    m["ai"] = {k: bool(polecenie_ai(k)) for k in FIRMY}
+    m["sek_renderu_na_sek"] = tempo_renderu()
+    return m
+
+
+def tempo_renderu():
+    """Ile sekund renderu na sekundę rolki, ze średniej poprzednich renderów na tym komputerze (domyślnie 25: przypuszczenie dla Surface ARM)."""
+    pr = []
+    for p in DANE.glob("*/studio.json"):
+        try:
+            m = czytaj(p); o = czytaj(p.parent / "os.json")
+            t = m["etapy"]["render"].get("czas_renderu")
+            if t and o.get("czas") and m.get("render_tryb") != "szybki":
+                pr.append(t / o["czas"])
+        except Exception:
+            pass
+    return round(sum(pr) / len(pr), 1) if pr else 25
+
+
+def akcja(rid, d):
+    a = d.get("akcja")
+    if a == "start":
+        start_automatu(rid)
+    elif a == "akceptuj":
+        akceptuj(rid, d["etap"])
+    elif a == "ponow":
+        m = meta(rid)
+        e = aktualny_etap(m)
+        ustaw_etap(rid, e, "czeka")
+        start_automatu(rid)
+    elif a == "anuluj":
+        (folder(rid) / "ANULUJ").write_text("1")
+        zmien(rid, lambda m: m.update(stan="anulowana"))
+    elif a == "zapisz_ustawienia":
+        zmien(rid, lambda m: m.update({k: v for k, v in d["dane"].items() if k in ("tytul", "oferta", "styl", "kolor_akcent", "firma", "model", "effort", "tryb_pracy", "scenariusz", "render_tryb")}))
+    elif a == "zapisz_ciecie":  # ręczne zaznaczenie słów do wycięcia
+        f = folder(rid); c = czytaj(f / "ciecie.json")
+        c["usun"] = sorted(set(int(i) for i in d["usun"]))
+        for i in c["usun"]:
+            c["powody"].setdefault(str(i), "Ty")
+        c["powody"] = {k: v for k, v in c["powody"].items() if int(k) in c["usun"]}
+        zapisz_json(f / "ciecie.json", c)
+        przelicz_ciecie(rid)
+    elif a == "zapisz_ujecia":  # spacer: kolejność, od/do, przejścia
+        zapisz_json(folder(rid) / "ujecia.json", d["ujecia"])
+    elif a == "zapisz_lektor_tekst":
+        (folder(rid) / "lektor_tekst.txt").write_text(d["tekst"], encoding="utf-8")
+    elif a == "zapisz_plan":
+        zapisz_json(folder(rid) / "plan.json", d["plan"])
+        zbuduj_rolke(rid); os_czasu(rid)
+    elif a == "nowy_plan":
+        (folder(rid) / "plan.json").unlink(missing_ok=True)
+        cofnij_do(rid, "plan"); start_automatu(rid)
+    elif a == "poprawki":
+        threading.Thread(target=poprawka, args=(rid, d["etap"], d["uwaga"]), daemon=True).start()
+        if d.get("do_lekcji"):
+            zapisz_lekcje(d["uwaga"])
+    elif a == "podmien":  # nowe nagranie: od początku
+        f = folder(rid)
+        for n in ("slowa.json", "ciecie.json", "ujecia.json", "plan.json", "os.json", "slowa_lektor.json"):
+            (f / n).unlink(missing_ok=True)
+        cofnij_do(rid, "nagranie")
+    elif a == "wroc":
+        cofnij_do(rid, d["etap"])
+        start_automatu(rid)
+    elif a == "usun_ujecie":
+        def fn(m):
+            m["pliki"]["ujecia"] = [u for u in m["pliki"]["ujecia"] if u["plik"] != d["plik"]]
+        zmien(rid, fn)
+    else:
+        raise ValueError("nieznana akcja")
+    return pelna(rid)
+
+
+def koszty():
+    out = []
+    for r in lista_rolek():
+        m = meta(r["id"])
+        out.append({"id": r["id"], "tytul": r["tytul"], "rodzaj": r["rodzaj"], "render_s": m["etapy"]["render"].get("czas_renderu"),
+                    "poprawki": len(m.get("poprawki", [])), "model": f"{m.get('firma', 'claude')} {m.get('model') or ''}".strip()})
+    return out
+
+
+def main():
+    port = int(K["port"])
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"Studio rolek działa: {url}")
+    print(f"Silnik: {SILNIK or 'NIE ZNALEZIONO'}")
+    print(f"Rolki zapisuję w: {DANE}")
+    print(f"Wersja: {wersja()['wersja']}")
+    print("Zamknij to okno, żeby wyłączyć Studio.")
+    # rolki przerwane przy zamknięciu: oznacz, żeby można było wznowić
+    for d in DANE.iterdir():
+        m = czytaj(d / "studio.json")
+        if m and m.get("stan") == "pracuje":
+            for e in ETAPY:
+                if m["etapy"][e]["stan"] == "pracuje":
+                    m["etapy"][e]["stan"] = "blad"; m["etapy"][e]["blad"] = "Studio zostało zamknięte w trakcie pracy. Kliknij „Spróbuj ponownie”."
+            m["stan"] = "blad"
+            zapisz_json(d / "studio.json", m)
+    if K.get("otworz_przegladarke") and "--bez-przegladarki" not in sys.argv:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

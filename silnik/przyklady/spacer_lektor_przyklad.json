@@ -1,0 +1,21 @@
+{
+  "_opis": "Wariant B: spacer z lektorem (Twój głos nagrany osobno). Każde ujęcie pod jedno zdanie lektora. Liczby do podmiany.",
+  "typ": "spacer",
+  "ujecia": [
+    { "plik": "ujecia/salon.mp4", "od": 0.5, "do": 4.5 },
+    { "plik": "ujecia/kuchnia.mp4", "od": 1.0, "do": 4.0, "przejscie": "whip" },
+    { "plik": "ujecia/sypialnia.mp4", "do": 3.5, "przejscie": "karta" },
+    { "plik": "ujecia/balkon.mp4", "do": 4.0, "przejscie": "przenikanie" }
+  ],
+  "czas_przejscia": 0.35,
+  "dzwiek": { "glosnosc_ujec": 0, "lektor": "lektor.m4a", "lektor_start": 0.3, "muzyka": "podklad.mp3", "glosnosc_muzyki": 0.35 },
+  "napisy": { "plik": "slowa_lektor.json" },
+  "elementy": [
+    { "typ": "winieta", "pozycja": "gora", "od": 0, "do": "u2" },
+    { "typ": "hook", "od": 0, "do": "u2-0.2", "tekst": "Widok na *park* z salonu" },
+    { "typ": "etykieta", "od": "u2+0.2", "do": "u3-0.2", "tekst": "Kuchnia", "opis": "zabudowa na wymiar" },
+    { "typ": "cena", "od": "u4", "do": "koniec-2.5", "kwota": 749000, "dopisek": "ok. *12 900 zł/m²*" },
+    { "typ": "cta", "od": "koniec-2.5", "do": "koniec", "tekst": "Napisz *OFERTA*" }
+  ],
+  "wyjscie": "rolka_spacer.mp4"
+}

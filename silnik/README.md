@@ -1,0 +1,60 @@
+# Silnik rolek 9:16 (etap 1)
+
+Skrypty, które składają rolkę o nieruchomości: ujęcia, przejścia, animowane plansze, napisy słowo po słowie i dźwięk wyrównany do -14 LUFS. Zrobione tak jak w filmie: animacje to strona HTML, którą przeglądarka bez okna nagrywa klatka po klatce, a ffmpeg nakłada je na nagranie.
+
+## Instalacja (raz)
+
+Potrzebne: Python 3.10+, Node.js 18+, ffmpeg, Google Chrome. Najprościej poprosić Claude Code w tym folderze: „sprawdź i zainstaluj, czego brakuje do silnika rolek”.
+
+```
+pip install -r requirements.txt
+npm install
+```
+
+Jeśli nie masz Chrome: `npx playwright install chromium`.
+
+## Jak zrobić rolkę
+
+1. Wrzuć nagrania do folderu rolki i skopiuj wzór z `przyklady/` jako `rolka.json`.
+2. Podgląd kadrów (kilka sekund): `python skrypty/montuj.py rolka.json --podglad`
+3. Pełny render (ok. 1–2 min na 20 s rolki): `python skrypty/montuj.py rolka.json`
+4. Obok rolki powstaje `*_kontrola.jpg` z klatką co sekundę.
+
+W Claude Code wystarczy powiedzieć „zmontuj rolkę z tych nagrań”, skill `montuj-rolke` przeprowadzi przez całość.
+
+## Dwa warianty
+
+| | Ty w kadrze (`kamera`) | Spacer z lektorem (`spacer`) |
+|---|---|---|
+| Przygotowanie | `tnij_cisze.py` wycina pauzy, potem `transkrybuj.py` | Nagrywasz lektora sam (telefon wystarczy), `transkrybuj.py lektor.m4a` |
+| Dźwięk | Twój głos + cichy podkład | Lektor + podkład ściszany automatycznie pod głos |
+| Napisy | Słowo po słowie z Twojej mowy | Słowo po słowie z lektora |
+
+Transkrypcja działa lokalnie i za darmo (Whisper). Pierwsze uruchomienie pobiera model (ok. 1,5 GB).
+
+## Plansze (pole `elementy`)
+
+Czasy podajesz w sekundach albo względem ujęć: `"u3+0.4"` (0,4 s po wejściu 3. ujęcia), `"koniec-2"`. W tekstach `*gwiazdki*` = kolor akcentu.
+
+| typ | pola | co robi |
+|---|---|---|
+| `hook` | `tekst`, `podtekst` | Duży tytuł na górze, słowa wskakują po kolei |
+| `etykieta` | `tekst`, `opis` | Nazwa pomieszczenia, wjeżdża z lewej |
+| `parametry` | `karty: [{wartosc, etykieta}]` | Karty metraż / pokoje / piętro, po kolei |
+| `cena` | `kwota`, `waluta`, `dopisek` | Licznik ceny z uderzeniem w dźwięku |
+| `cta` | `tekst`, `podtekst`, `kontakt` | Plansza końcowa ze strzałką |
+| `znak` | | Nazwa marki lub logo w rogu |
+| `winieta` | `pozycja: gora/dol`, `sila` | Przyciemnienie pod tekst |
+
+Przejścia między ujęciami (`przejscie`): `ciecie`, `przenikanie`, `karta`, `karta_prawo`, `whip`, `kurtyna`, `zoom`, `kolo`.
+
+## Pliki
+
+- `skrypty/montuj.py` – składa rolkę z `rolka.json`
+- `skrypty/render_nakladki.mjs` – render plansz HTML do przezroczystych klatek
+- `skrypty/transkrybuj.py` – transkrypcja słowo po słowie (Whisper, lokalnie)
+- `skrypty/tnij_cisze.py` – wycinanie pauz (wariant kamera)
+- `skrypty/dzwieki.py` – świst i uderzenie generowane kodem
+- `szablony/nakladki.html` – wygląd i animacje wszystkich plansz
+- `marka/marka.json` – kolory, nazwa, logo (na razie tymczasowe)
+- `lekcje.md`, `CLAUDE.md`, `.claude/skills/montuj-rolke/` – zasady i skill dla Claude Code
