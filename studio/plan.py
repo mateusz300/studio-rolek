@@ -372,6 +372,12 @@ def rolka_json(m, uj, plan, ma_slowa, ma_lektor):
         if ma_slowa:
             R["napisy"] = {"plik": "slowa.json", "ze_zrodla": True}
             R["styl_napisow"] = dict(STYL_NAPISOW.get(styl, {}))
+    # Ustawienia napisów z planu (np. po poprawce „napisy zasłaniają brodę”) nadpisują domyślne ze stylu.
+    if R.get("styl_napisow") is not None and isinstance(plan.get("napisy"), dict):
+        dozwolone = ("top", "rozmiar", "max_slow", "max_znakow", "minimal", "male_litery", "ramka", "wyroznij")
+        R["styl_napisow"].update({k: v for k, v in plan["napisy"].items() if k in dozwolone})
+        if isinstance(R["styl_napisow"].get("top"), (int, float)):
+            R["styl_napisow"]["top"] = max(220, min(1440, R["styl_napisow"]["top"]))
     if m["pliki"].get("muzyka"):
         R["dzwiek"].update(muzyka="zrodlo/" + m["pliki"]["muzyka"], glosnosc_muzyki=0.12 if m["rodzaj"] != "spacer" else 0.35)
     return R
@@ -410,6 +416,8 @@ slowo(tekst,podpis), pasek_postepu. Czasy: "z12.5" = sekunda nagrania źródłow
 Ikony (Lucide): sun, train-front, bus, paint-roller, car, school, trees, volume-x, eye, house, bath, bed, sofa, banknote, shield-check,
 map-pin, check, trash-2, compass, construction, building, building-2, handshake, megaphone, file-text, key, ruler, wallet, percent.
 W tekstach *gwiazdki* = kolor akcentu. Tekst w bezpiecznej strefie: top między 220 a 1400.
+Napisy (transkrypcja na dole kadru) ustawiasz polem planu "napisy": {{"top": px od góry kadru 1920, "rozmiar": px, "max_slow": 1-3}}.
+Domyślnie top ok. 1150. Jeśli autor pisze, że napisy zasłaniają twarz lub brodę, przesuń je niżej (np. top 1300-1400) albo zmniejsz rozmiar.
 
-Zwróć WYŁĄCZNIE poprawiony plan jako JSON o tej samej budowie (pomysl, sceny[{{nazwa,od,do,lektor,ekran,dlaczego,kadr,elementy}}], globalne).
+Zwróć WYŁĄCZNIE poprawiony plan jako JSON o tej samej budowie (pomysl, sceny[{{nazwa,od,do,lektor,ekran,dlaczego,kadr,elementy}}], globalne, opcjonalnie napisy).
 Zachowaj pola _id istniejących elementów, nowym nadaj nowe."""
