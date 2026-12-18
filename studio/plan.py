@@ -420,6 +420,8 @@ Napisy (transkrypcja na dole kadru) ustawiasz polem planu "napisy": {{"top": px 
 Domyślnie top ok. 1150. Jeśli autor pisze, że napisy zasłaniają twarz lub brodę, przesuń je niżej (np. top 1300-1400) albo zmniejsz rozmiar.
 Napisy zajmują pas od ich top do top+220 px. Żaden element (karta_info, naklejka, etykieta, lista, duzy itd.) nie może wchodzić w ten pas:
 gdy przesuwasz napisy, sprawdź top wszystkich elementów i w razie kolizji przesuń elementy wyżej (nad napisy), a nie napisy.
+Grafiki nie mogą też zasłaniać twarzy autora (w kadrze z nim twarz to zwykle środek kadru, ok. 450-1250 px od góry):
+karty i naklejki dawaj nad głową, z boku (pole x) albo jako warstwa "za" (za postacią), nigdy na twarz.
 Zmieniaj tylko to, o co prosi autor; reszty planu nie ruszaj.
 
 Zwróć WYŁĄCZNIE poprawiony plan jako JSON o tej samej budowie (pomysl, sceny[{{nazwa,od,do,lektor,ekran,dlaczego,kadr,elementy}}], globalne, opcjonalnie napisy).
