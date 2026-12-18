@@ -382,11 +382,15 @@ def main():
         baza_v = "kmp"
     else:
         baza_v = "0:v"
-    pasek = ""
     if any(e["typ"] == "pasek_postepu" for e in elementy):  # pasek postępu rysuje ffmpeg (szybciej niż HTML na każdej klatce)
+        # Wypełnienie to wąski kolorowy pasek wsuwany z lewej (overlay z eval=frame). drawbox nie ma zmiennej czasu:
+        # jego „t” to grubość, więc w='iw*t/L' nowsze ffmpeg (9.x) odrzucają.
         ak = marka.get("kolor_akcent", "#C8A46A").lstrip("#")
-        pasek = f",drawbox=x=0:y=0:w=iw:h=12:color=white@0.18:t=fill,drawbox=x=0:y=0:w='iw*t/{L:.3f}':h=12:color=0x{ak}:t=fill"
-    graf.append(f"[{baza_v}][1:v]overlay=0:0:shortest=1:format=auto{pasek},format=yuv420p[v]")
+        graf.append(f"[{baza_v}][1:v]overlay=0:0:shortest=1:format=auto,drawbox=x=0:y=0:w=iw:h=12:color=white@0.18:t=fill[pb]")
+        graf.append(f"color=c=0x{ak}:s=1080x12:r={FPS}[pc]")
+        graf.append(f"[pb][pc]overlay=x='-w+W*t/{L:.3f}':y=0:eval=frame:shortest=1,format=yuv420p[v]")
+    else:
+        graf.append(f"[{baza_v}][1:v]overlay=0:0:shortest=1:format=auto,format=yuv420p[v]")
     print("3/4 składanie i eksport...", kiedy(), flush=True)
     uruchom(["ffmpeg", "-y", "-v", "error", *wej3,
              "-filter_complex", ";".join(graf), "-map", "[v]", "-map", "0:a",
