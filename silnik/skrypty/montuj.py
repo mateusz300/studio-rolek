@@ -222,6 +222,19 @@ def main():
         elif isinstance(o, list):
             for v in o: wstaw_ikony(v)
 
+    # Grafiki bez ustalonej pozycji krążą po miejscach nad głową, nigdy dwa razy z rzędu w tym samym (styl rolki "kamera").
+    def czas_lub_0(v):
+        try: return czas(v)
+        except (SystemExit, Exception): return 0.0
+    KOLEJ = ["gora_lewo", "gora_prawo", "gora_srodek"]
+    ostatnie, k_m = None, 0
+    for e in sorted((e for e in R.get("elementy", []) if e.get("typ") in ("naklejka", "karta_info", "emoji")),
+                    key=lambda e: czas_lub_0(e.get("od", 0))):
+        if e.get("miejsce") or e.get("x") is not None or e.get("top") is not None or R.get("typ") == "spacer":
+            ostatnie = e.get("miejsce"); continue
+        while KOLEJ[k_m % 3] == ostatnie: k_m += 1
+        e["miejsce"] = ostatnie = KOLEJ[k_m % 3]; k_m += 1
+
     elementy = []
     for e in R.get("elementy", []):
         wstaw_ikony(e)

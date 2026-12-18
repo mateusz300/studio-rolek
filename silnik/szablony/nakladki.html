@@ -198,6 +198,25 @@ function lottieW(kontener, dane) {
   const n = Math.max(1, a.totalFrames || (dane.op - dane.ip)), fr = dane.fr || 30;
   return t => a.goToAndStop(((Math.max(0, t) * fr) % n), true);
 }
+
+// Miejsca na grafiki (poza twarzą i pasem napisów): pas nad głową i boki. Element z polem "miejsce" dostaje pozycję,
+// skalę i kierunek wejścia (z lewej wjeżdża z lewej, z prawej z prawej, środek wyskakuje).
+const MIEJSCA = {
+  gora_lewo:   { x: 50,  top: 250, skala: 1,   kier: -1 },
+  gora_srodek: { x: 320, top: 250, skala: 1,   kier: 0 },
+  gora_prawo:  { x: 470, top: 250, skala: 1,   kier: 1 },
+  bok_lewo:    { x: 30,  top: 640, skala: 0.8, kier: -1 },
+  bok_prawo:   { x: 560, top: 640, skala: 0.8, kier: 1 },
+};
+function miejsce(el, d) {
+  const m = MIEJSCA[el.miejsce];
+  if (!m) return { skala: 1, kier: 0 };
+  if (el.x == null) d.style.left = m.x + "px";
+  if (el.x == null && m.kier === 0) d.dataset.srodek = "1";  // wyśrodkowanie po wczytaniu czcionek (szerokość znana dopiero wtedy)
+  if (el.top == null) d.style.top = m.top + "px";
+  d.style.transformOrigin = m.kier < 0 ? "left top" : m.kier > 0 ? "right top" : "center top";
+  return m;
+}
 // Ikony Lucide rysują się kreską przy wejściu (p od 0 do 1).
 function rysowanaIkona(kontener) {
   const sc = kontener ? [...kontener.querySelectorAll("path, circle, line, polyline, rect, polygon, ellipse")] : [];
@@ -292,11 +311,12 @@ const TYPY = {
     if (el.x != null) d.style.left = el.x + "px";
     d.innerHTML = `<div class="kolo">${el.ikona_svg || ""}</div>` + (el.tekst ? `<div class="tx">${akcenty(el.tekst)}</div>` : "");
     const kolo = d.querySelector(".kolo"), tx = d.querySelector(".tx");
-    const lot = el.lottie ? lottieW(kolo, el.lottie) : null, ik = lot ? null : rysowanaIkona(kolo);
+    const lot = el.lottie ? lottieW(kolo, el.lottie) : null, ik = lot ? null : rysowanaIkona(kolo), M = miejsce(el, d);
     return { d, rysuj(t) {
       const s = wejscie(el, t, 0.35, 0.3);
       d.style.opacity = s.widoczny ? s.pOut : 0;
       if (!s.widoczny) return;
+      d.style.transform = `translateX(${(1 - easeOut((t - el.od) / 0.45)) * M.kier * 360}px) scale(${M.skala})`;
       if (lot) lot(t - el.od); else ik(easeOut((t - el.od - 0.15) / 0.6));
       const p = easeBack((t - el.od) / 0.45);
       const kol = Math.sin((t - el.od) * 2.2) * 3;
@@ -322,14 +342,14 @@ const TYPY = {
     d.className = "el emoji";
     if (el.x != null) d.style.left = el.x + "px";
     if (el.rozmiar) { d.style.width = d.style.height = el.rozmiar + "px"; }
-    const lot = lottieW(d, el.lottie);
+    const lot = lottieW(d, el.lottie), M = miejsce(el, d);
     return { d, rysuj(t) {
       const s = wejscie(el, t, 0.35, 0.3);
       d.style.opacity = s.widoczny && lot ? s.pOut : 0;
       if (!s.widoczny || !lot) return;
       lot(t - el.od);
       const p = easeBack((t - el.od) / 0.45);
-      d.style.transform = `scale(${p * (1 - (1 - s.pOut) * 0.5)}) rotate(${(1 - p) * -25 + Math.sin((t - el.od) * 2) * 4}deg)`;
+      d.style.transform = `translateX(${(1 - p) * M.kier * 300}px) scale(${M.skala * p * (1 - (1 - s.pOut) * 0.5)}) rotate(${(1 - p) * -25 + Math.sin((t - el.od) * 2) * 4}deg)`;
     } };
   },
   karta_info(el) {
@@ -337,7 +357,7 @@ const TYPY = {
     d.className = "el karta_info";
     if (el.x != null) d.style.left = el.x + "px";
     d.innerHTML = (el.lottie ? `<div class="ik2 zlot"></div>` : el.ikona_svg ? `<div class="ik2">${el.ikona_svg}</div>` : "") + `<div><div class="t1">${akcenty(el.tytul)}</div>${el.opis ? `<div class="t2">${esc(el.opis)}</div>` : ""}</div>`;
-    const ikk = d.querySelector(".ik2"), lot = el.lottie ? lottieW(ikk, el.lottie) : null, ik = lot ? null : rysowanaIkona(ikk);
+    const ikk = d.querySelector(".ik2"), lot = el.lottie ? lottieW(ikk, el.lottie) : null, ik = lot ? null : rysowanaIkona(ikk), M = miejsce(el, d);
     return { d, rysuj(t) {
       const s = wejscie(el, t, 0.4, 0.3);
       d.style.opacity = s.widoczny ? s.pOut : 0;
@@ -345,7 +365,7 @@ const TYPY = {
       if (lot) lot(t - el.od); else ik(easeOut((t - el.od - 0.2) / 0.6));
       const p = easeBack((t - el.od) / 0.5);
       const unos = Math.sin((t - el.od) * 1.6) * 6;
-      d.style.transform = `translateY(${(1 - p) * 160 + unos}px) rotate(${(el.obrot ?? -4) * p + (1 - p) * 12}deg) scale(${0.8 + 0.2 * p})`;
+      d.style.transform = `translateX(${(1 - p) * M.kier * 300}px) translateY(${(1 - p) * (M.kier ? 0 : 160) + unos}px) rotate(${(el.obrot ?? -4) * p + (1 - p) * 12}deg) scale(${(0.8 + 0.2 * p) * M.skala})`;
     } };
   },
   wyszukiwarka(el) {
@@ -473,7 +493,10 @@ window.zaladuj = function (os) {
     scena.appendChild(o.d); elementy.push(o);
   }
   if (os.napisy && os.napisy.length) { const o = napisy(os.napisy, os.styl_napisow); scena.appendChild(o.d); elementy.push(o); }
-  return document.fonts.ready.then(() => true);
+  return document.fonts.ready.then(() => {
+    document.querySelectorAll("[data-srodek]").forEach(d => { d.style.left = (540 - d.offsetWidth / 2) + "px"; });
+    return true;
+  });
 };
 window.pokazChwile = function (t) { for (const e of elementy) e.rysuj(t); };
 </script>

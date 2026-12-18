@@ -426,6 +426,8 @@ Napisy zajmują pas od ich top do top+220 px. Żaden element (karta_info, naklej
 gdy przesuwasz napisy, sprawdź top wszystkich elementów i w razie kolizji przesuń elementy wyżej (nad napisy), a nie napisy.
 Grafiki nie mogą też zasłaniać twarzy autora (w kadrze z nim twarz to zwykle środek kadru, ok. 450-1250 px od góry):
 karty i naklejki dawaj nad głową, z boku (pole x) albo jako warstwa "za" (za postacią), nigdy na twarz.
+Miejsce grafik: naklejka, karta_info i emoji mają pole "miejsce": gora_lewo, gora_srodek, gora_prawo (nad głową), bok_lewo, bok_prawo
+(z boku, mniejsze). Zmieniaj miejsce przy każdej kolejnej grafice, nigdy dwa razy z rzędu to samo. Bez x/top/miejsce silnik sam je rozłoży.
 Zmieniaj tylko to, o co prosi autor; reszty planu nie ruszaj.
 
 Zwróć WYŁĄCZNIE poprawiony plan jako JSON o tej samej budowie (pomysl, sceny[{{nazwa,od,do,lektor,ekran,dlaczego,kadr,elementy}}], globalne, opcjonalnie napisy).
