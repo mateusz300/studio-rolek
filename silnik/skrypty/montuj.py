@@ -31,7 +31,8 @@ def uruchom(cmd, **kw):
     r = subprocess.run(cmd, capture_output=True, text=True, **kw)
     if r.returncode:
         print(r.stdout[-3000:], r.stderr[-3000:], file=sys.stderr)
-        raise SystemExit(f"Błąd: {' '.join(map(str, cmd[:3]))} ...")
+        sedno = next((l.strip() for l in reversed((r.stderr or "").splitlines()) if l.strip()), "")
+        raise SystemExit(f"Błąd: {pathlib.Path(str(cmd[0])).name}: {sedno[:240]}" if sedno else f"Błąd: {' '.join(map(str, cmd[:3]))} ...")
     return r
 
 
@@ -75,16 +76,29 @@ def sdr(plik):
     wynik = plik
     if tr in ("arib-std-b67", "smpte2084"):
         kopia = plik.with_name(plik.stem + ".sdr.mp4")
+        if kopia.exists() and kopia.stat().st_mtime >= plik.stat().st_mtime:
+            # kopia mogła zostać ucięta (np. przerwany proces przy restarcie Studia): sprawdzamy, czy jest cała
+            def czas_(f):
+                r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)], capture_output=True, text=True)
+                try: return float(r.stdout.strip())
+                except ValueError: return None
+            dk, do_ = czas_(kopia), czas_(plik)
+            if dk is None or (do_ and abs(dk - do_) > 0.5):
+                print(f"   kopia SDR {kopia.name} jest uszkodzona, przeliczam od nowa", flush=True)
+                kopia.unlink(missing_ok=True)
         if not kopia.exists() or kopia.stat().st_mtime < plik.stat().st_mtime:
             print(f"   przeliczam HDR -> SDR (raz): {plik.name}", flush=True)
+            tmp = plik.with_name(plik.stem + ".sdr.tmp.mp4")
             try:
                 lut = lut_hdr(tr)
                 # ścieżka względna: ffmpeg w folderze modele/ (bez kłopotów z "C:" w filtrach na Windows)
                 uruchom(["ffmpeg", "-v", "error", "-y", "-i", str(plik), "-map", "0:v:0", "-map", "0:a?", "-vf", f"lut3d=file={lut.name}",
                          "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-                         "-c:a", "copy", str(kopia)], cwd=lut.parent)
+                         "-c:a", "copy", str(tmp)], cwd=lut.parent)
+                os.replace(tmp, kopia)  # dopiero cały plik dostaje nazwę .sdr.mp4
                 wynik = kopia
             except SystemExit:
+                tmp.unlink(missing_ok=True)
                 print(f"Uwaga: nie udało się przeliczyć HDR dla {plik.name}, kolory mogą być wyblakłe", file=sys.stderr)
         else:
             wynik = kopia

@@ -1,5 +1,6 @@
 node_modules/
 *.sdr.mp4
+*.sdr.tmp.mp4
 *_podglad/
 *_kontrola.jpg
 silnik/przyklady/**/*.mp4
