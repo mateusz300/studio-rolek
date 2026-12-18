@@ -739,7 +739,12 @@ class H(BaseHTTPRequestHandler):
         if sc.startswith("/silnik/szablony/"):
             if not SILNIK:
                 return self._json({"blad": "brak silnika"}, 404)
-            return self._plik(bezpiecznie(SILNIK / "szablony", sc[len("/silnik/szablony/"):]), cache=True)
+            reszta = sc[len("/silnik/szablony/"):]
+            return self._plik(bezpiecznie(SILNIK / "szablony", reszta), cache=not reszta.endswith(".html"))
+        if sc.startswith(("/silnik/node_modules/lottie-web/", "/silnik/node_modules/maplibre-gl/")):  # biblioteki animacji i map dla podglądu
+            if not SILNIK:
+                return self._json({"blad": "brak silnika"}, 404)
+            return self._plik(bezpiecznie(SILNIK / "node_modules", sc[len("/silnik/node_modules/"):]), cache=True)
         if sc.startswith("/pliki/"):
             rid, _, reszta = sc[7:].partition("/")
             return self._plik(bezpiecznie(folder(rid), reszta))
