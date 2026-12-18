@@ -412,7 +412,11 @@ Obecny plan: {plan}
 Typy elementów silnika: hook(tekst,podtekst), etykieta(tekst,opis,ikona), parametry(karty:[{{wartosc,etykieta}}]), cena(kwota,dopisek),
 cta(tekst,podtekst), znak, winieta(pozycja,sila), duzy(tekst z | między liniami, nad, rozmiar, top, warstwa:"za", jasne_linie),
 naklejka(tekst,ikona,x,top), karta_info(tytul,opis,ikona,top,obrot), wyszukiwarka(tekst), lista(tytul,punkty:[{{tekst,od,ikona}}],podswietl_aktualny),
-slowo(tekst,podpis), pasek_postepu. Czasy: "z12.5" = sekunda nagrania źródłowego, "u3+0.2" = po wejściu 3. ujęcia, "koniec-2".
+slowo(tekst,podpis), pasek_postepu, emoji(emoji,x,top,rozmiar: samo animowane emoji).
+Animacje: naklejka, karta_info i etykieta mogą mieć pole "emoji" zamiast "ikona" (animowane emoji, żywsze niż ikona; ikony Lucide też same się rysują).
+Emoji (tylko te nazwy): dom, pieniadze, ogien, zachwyt, szok, mysli, kciuk, oklaski, rakieta, wzrost, spadek, alarm, serce, oczy, usmiech,
+smiech, nie, tak, impreza, glowa_wybucha, grymas, machanie, w_dol, w_prawo, iskry, pomysl, autobus, auto, umowa, sto, uwaga, zakochany, ups, hurra, sila, monokl.
+Dobieraj emoji do sensu zdania (np. „ceny spadną” -> spadek, „to mit” -> nie). Nie więcej niż jedno animowane emoji naraz w kadrze. Czasy: "z12.5" = sekunda nagrania źródłowego, "u3+0.2" = po wejściu 3. ujęcia, "koniec-2".
 Ikony (Lucide): sun, train-front, bus, paint-roller, car, school, trees, volume-x, eye, house, bath, bed, sofa, banknote, shield-check,
 map-pin, check, trash-2, compass, construction, building, building-2, handshake, megaphone, file-text, key, ruler, wallet, percent.
 W tekstach *gwiazdki* = kolor akcentu. Tekst w bezpiecznej strefie: top między 220 a 1400.

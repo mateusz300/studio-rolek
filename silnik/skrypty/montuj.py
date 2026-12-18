@@ -11,6 +11,15 @@ pod głos, efekty na przejściach, -14 LUFS  3) nakładki HTML renderowane klatk
 import json, os, re, subprocess, sys, shutil, tempfile, pathlib
 
 SILNIK = pathlib.Path(__file__).resolve().parent.parent
+
+# Animowane emoji do naklejek, kart i planszy "emoji" (pole "emoji": nazwa z tej listy albo kod Noto, np. "1f525")
+EMOJI = {"dom": "1f3e0", "pieniadze": "1f4b8", "ogien": "1f525", "zachwyt": "1f929", "szok": "1f631", "mysli": "1f914",
+         "kciuk": "1f44d", "oklaski": "1f44f", "rakieta": "1f680", "wzrost": "1f4c8", "spadek": "1f4c9", "alarm": "1f6a8",
+         "serce": "2764_fe0f", "oczy": "1f440", "usmiech": "1f60a", "smiech": "1f602", "nie": "274c", "tak": "2705",
+         "impreza": "1f389", "glowa_wybucha": "1f92f", "grymas": "1f62c", "machanie": "1f44b", "w_dol": "1f447", "w_prawo": "1f449",
+         "iskry": "2728", "pomysl": "1f4a1", "autobus": "1f68c", "auto": "1f697", "umowa": "1f91d", "sto": "1f4af",
+         "uwaga": "26a0_fe0f", "zakochany": "1f60d", "ups": "1f605", "hurra": "1f64c", "sila": "1f4aa", "monokl": "1f9d0"}
+
 FPS = 30
 PRZEJSCIA = {  # nazwa w rolka.json -> efekt xfade w ffmpeg
     "ciecie": "fade", "przenikanie": "fade", "karta": "slideleft", "karta_prawo": "slideright",
@@ -185,6 +194,20 @@ def main():
         b = L if m.group(1) == "koniec" else poczatki[int(m.group(2)) - 1]
         return b + (float(m.group(3).replace(" ", "")) if m.group(3) else 0)
 
+    def emoji_lottie(nazwa):  # "emoji": "ogien" -> animacja Lottie (Noto Animated Emoji, CC BY 4.0), z pamięcią w szablony/animacje
+        kod = EMOJI.get(nazwa, nazwa)
+        f = SILNIK / "szablony" / "animacje" / f"{kod}.json"
+        if not f.exists():
+            try:
+                import urllib.request
+                f.parent.mkdir(exist_ok=True)
+                with urllib.request.urlopen(f"https://fonts.gstatic.com/s/e/notoemoji/latest/{kod}/lottie.json", timeout=30) as r:
+                    f.write_bytes(r.read())
+            except Exception as ex:
+                print(f"Uwaga: nie mam animacji emoji „{nazwa}” ({ex}), zostaje zwykła ikona", file=sys.stderr)
+                return None
+        return json.loads(f.read_text(encoding="utf-8"))
+
     def wstaw_ikony(o):  # "ikona": "trash-2" -> treść SVG (ikony Lucide, licencja ISC, w szablony/ikony)
         if isinstance(o, dict):
             if o.get("ikona"):
@@ -193,6 +216,8 @@ def main():
                     print(f"Uwaga: brak ikony {o['ikona']} w szablony/ikony, używam circle-check", file=sys.stderr)
                     f = SILNIK / "szablony" / "ikony" / "circle-check.svg"
                 o["ikona_svg"] = re.sub(r"<!--.*?-->", "", f.read_text(encoding="utf-8")).replace('class="lucide', 'class="ik lucide')
+            if o.get("emoji"):
+                o["lottie"] = emoji_lottie(o["emoji"])
             for v in o.values(): wstaw_ikony(v)
         elif isinstance(o, list):
             for v in o: wstaw_ikony(v)

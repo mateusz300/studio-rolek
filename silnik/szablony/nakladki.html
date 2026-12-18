@@ -135,6 +135,10 @@
   .duzy .w { color: var(--akcent); }
   .duzy .w.jasna { color: var(--jasny); }
 
+  .emoji { left: 700px; top: 300px; width: 260px; height: 260px; filter: drop-shadow(0 20px 40px rgba(0,0,0,.35)); }
+  .lot { width: 100%; height: 100%; }
+  .naklejka .kolo .lot { width: 150px; height: 150px; }
+  .karta_info .ik2.zlot { background: none; width: 120px; height: 120px; }
   .karta_info { left: 120px; top: 520px; background: #FBF8F3; color: #1C1C1A; border-radius: 30px; padding: 30px 38px 32px; box-shadow: 0 30px 70px rgba(0,0,0,.35); max-width: 640px; display: flex; gap: 26px; align-items: center; }
   .karta_info .ik2 { flex: none; width: 92px; height: 92px; border-radius: 22px; background: var(--akcent); color: var(--ciemny); display: grid; place-items: center; }
   .karta_info .ik2 svg { width: 54px; height: 54px; }
@@ -156,6 +160,7 @@
 </head>
 <body>
 <div id="scena"></div>
+<script src="../node_modules/lottie-web/build/player/lottie_svg.min.js"></script>
 <script>
 /*
   Silnik nakładek. Strona dostaje oś czasu (window.OS_CZASU) i rysuje stan dla dowolnej chwili t
@@ -179,6 +184,24 @@ function wejscie(el, t, czasWe = 0.45, czasWy = 0.35) {
   const pOut = easeOut((el.do - t) / czasWy);
   const widoczny = t >= el.od && t < el.do;
   return { pIn, pOut, widoczny, p: Math.min(pIn, pOut) };
+}
+
+
+// Animowane emoji (Lottie, Noto Animated Emoji): klatka liczona z t, więc render jest powtarzalny.
+function lottieW(kontener, dane) {
+  if (!dane || !window.lottie) return null;
+  kontener.innerHTML = "";
+  const w = document.createElement("div"); w.className = "lot"; kontener.appendChild(w);
+  const a = lottie.loadAnimation({ container: w, renderer: "svg", loop: false, autoplay: false, animationData: dane,
+                                   rendererSettings: { preserveAspectRatio: "xMidYMid meet" } });
+  const n = Math.max(1, a.totalFrames || (dane.op - dane.ip)), fr = dane.fr || 30;
+  return t => a.goToAndStop(((Math.max(0, t) * fr) % n), true);
+}
+// Ikony Lucide rysują się kreską przy wejściu (p od 0 do 1).
+function rysowanaIkona(kontener) {
+  const sc = kontener ? [...kontener.querySelectorAll("path, circle, line, polyline, rect, polygon, ellipse")] : [];
+  sc.forEach(e => { e.setAttribute("pathLength", "1"); e.style.strokeDasharray = "1"; });
+  return p => sc.forEach((e, i) => { e.style.strokeDashoffset = String(1 - ogr(p * 1.25 - i * 0.12)); });
 }
 
 const TYPY = {
@@ -213,10 +236,11 @@ const TYPY = {
     const d = document.createElement("div");
     d.className = "el etykieta";
     d.innerHTML = `<div class="bok"></div>${el.ikona_svg ? `<div class="ikb">${el.ikona_svg}</div>` : ""}<div class="tresc"><div class="t1">${akcenty(el.tekst)}</div>${el.opis ? `<div class="t2">${akcenty(el.opis)}</div>` : ""}</div>`;
-    const tresc = d.querySelector(".tresc");
+    const tresc = d.querySelector(".tresc"), ik = rysowanaIkona(d.querySelector(".ikb"));
     return { d, rysuj(t) {
       const s = wejscie(el, t, 0.5, 0.35);
       d.style.opacity = s.widoczny ? 1 : 0;
+      ik(easeOut((t - el.od - 0.25) / 0.6));
       d.style.transform = `translateX(${(1 - s.pIn) * -980 + (1 - s.pOut) * -980}px)`;
       tresc.style.clipPath = `inset(0 ${(1 - easeOut((t - el.od - 0.12) / 0.45)) * 100}% 0 0)`;
     } };
@@ -267,9 +291,12 @@ const TYPY = {
     if (el.x != null) d.style.left = el.x + "px";
     d.innerHTML = `<div class="kolo">${el.ikona_svg || ""}</div>` + (el.tekst ? `<div class="tx">${akcenty(el.tekst)}</div>` : "");
     const kolo = d.querySelector(".kolo"), tx = d.querySelector(".tx");
+    const lot = el.lottie ? lottieW(kolo, el.lottie) : null, ik = lot ? null : rysowanaIkona(kolo);
     return { d, rysuj(t) {
       const s = wejscie(el, t, 0.35, 0.3);
       d.style.opacity = s.widoczny ? s.pOut : 0;
+      if (!s.widoczny) return;
+      if (lot) lot(t - el.od); else ik(easeOut((t - el.od - 0.15) / 0.6));
       const p = easeBack((t - el.od) / 0.45);
       const kol = Math.sin((t - el.od) * 2.2) * 3;
       kolo.style.transform = `scale(${p * (1 - (1 - s.pOut) * 0.4)}) rotate(${(1 - p) * -40 + kol}deg)`;
@@ -289,14 +316,32 @@ const TYPY = {
       ws.forEach((w, i) => { const p = easeOut((t - el.od - i * 0.12) / 0.55); w.style.opacity = p; w.style.transform = `translateY(${(1 - p) * 120}px) scale(${0.9 + 0.1 * p})`; });
     } };
   },
+  emoji(el) {  // samodzielne animowane emoji: {"typ": "emoji", "emoji": "ogien", "x": 700, "top": 300, "rozmiar": 260}
+    const d = document.createElement("div");
+    d.className = "el emoji";
+    if (el.x != null) d.style.left = el.x + "px";
+    if (el.rozmiar) { d.style.width = d.style.height = el.rozmiar + "px"; }
+    const lot = lottieW(d, el.lottie);
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.35, 0.3);
+      d.style.opacity = s.widoczny && lot ? s.pOut : 0;
+      if (!s.widoczny || !lot) return;
+      lot(t - el.od);
+      const p = easeBack((t - el.od) / 0.45);
+      d.style.transform = `scale(${p * (1 - (1 - s.pOut) * 0.5)}) rotate(${(1 - p) * -25 + Math.sin((t - el.od) * 2) * 4}deg)`;
+    } };
+  },
   karta_info(el) {
     const d = document.createElement("div");
     d.className = "el karta_info";
     if (el.x != null) d.style.left = el.x + "px";
-    d.innerHTML = (el.ikona_svg ? `<div class="ik2">${el.ikona_svg}</div>` : "") + `<div><div class="t1">${akcenty(el.tytul)}</div>${el.opis ? `<div class="t2">${esc(el.opis)}</div>` : ""}</div>`;
+    d.innerHTML = (el.lottie ? `<div class="ik2 zlot"></div>` : el.ikona_svg ? `<div class="ik2">${el.ikona_svg}</div>` : "") + `<div><div class="t1">${akcenty(el.tytul)}</div>${el.opis ? `<div class="t2">${esc(el.opis)}</div>` : ""}</div>`;
+    const ikk = d.querySelector(".ik2"), lot = el.lottie ? lottieW(ikk, el.lottie) : null, ik = lot ? null : rysowanaIkona(ikk);
     return { d, rysuj(t) {
       const s = wejscie(el, t, 0.4, 0.3);
       d.style.opacity = s.widoczny ? s.pOut : 0;
+      if (!s.widoczny) return;
+      if (lot) lot(t - el.od); else ik(easeOut((t - el.od - 0.2) / 0.6));
       const p = easeBack((t - el.od) / 0.5);
       const unos = Math.sin((t - el.od) * 1.6) * 6;
       d.style.transform = `translateY(${(1 - p) * 160 + unos}px) rotate(${(el.obrot ?? -4) * p + (1 - p) * 12}deg) scale(${0.8 + 0.2 * p})`;

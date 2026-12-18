@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Silnik montażu rolek 9:16 o nieruchomościach (nakładki HTML renderowane przez Playwright)",
   "dependencies": {
+    "lottie-web": "^5.13.0",
     "maplibre-gl": "^5.24.2",
     "playwright": "^1.63.0"
   }
