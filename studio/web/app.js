@@ -204,10 +204,19 @@ async function rolka(id, zachowaj) {
   }, 2000);
 }
 
+// Szacowany koniec etapu („do ok. 22:40”), z czasu startu i szacunku liczonego przez serwer.
+function koniecEtapu(s) {
+  if (!s || !s.start || !s.szacunek) return "";
+  const k = new Date((s.start + s.szacunek) * 1000), zostalo = (s.start + s.szacunek) - Date.now() / 1000;
+  if (zostalo < -60) return ", trwa dłużej niż zwykle";
+  return `, do ok. ${String(k.getHours()).padStart(2, "0")}:${String(k.getMinutes()).padStart(2, "0")}`;
+}
+function minuty(sek) { return sek ? `ok. ${Math.max(1, Math.round(sek / 60))} min` : ""; }
+
 function opisEtapu(e, s) {
   if (s.stan === "zaakceptowane") return e === "render" ? "gotowy, 0 zł" : "zaakceptowane";
   if (s.stan === "do_decyzji") return "teraz, Twoja decyzja";
-  if (s.stan === "pracuje") return "teraz, automat";
+  if (s.stan === "pracuje") return "teraz, automat" + koniecEtapu(s);
   if (s.stan === "blad") return "błąd";
   return { nagranie: "wgraj plik", ciecie: "automat, potem Ty", plan: "automat, potem Ty", podglad: "na żywo, Ty", render: "na tym komputerze, 0 zł", gotowy: "Twoja ocena" }[e];
 }
@@ -234,7 +243,7 @@ function rysujPrawa() {
   const m = R, p = $("#prawa"), e = m.etap, s = m.etapy[e];
   if (m.pracuje || s.stan === "pracuje") {
     p.innerHTML = `<div class="decyzja"><div class="wiersz"><div class="krecik"></div><h2>Automat pracuje</h2></div>
-      <p class="maly-tekst">${{ nagranie: "Robię lekką kopię do podglądu (i poprawiam kolory HDR).", ciecie: "Transkrypcja i cięcie pomyłek i pauz.", plan: "Układam plan ekranów.", podglad: "Liczę oś czasu podglądu.", render: "Render rolki. Trwa kilka minut (u Ciebie ok. 10 min na minutę rolki).", gotowy: "" }[e] || ""} Możesz zamknąć tę kartę: praca idzie dalej i zatrzyma się w punkcie kontrolnym.</p>
+      <p class="maly-tekst">${{ nagranie: "Robię lekką kopię do podglądu (i poprawiam kolory HDR).", ciecie: "Transkrypcja i cięcie pomyłek i pauz.", plan: "Układam plan ekranów.", podglad: "Liczę oś czasu podglądu.", render: "Render rolki. Trwa kilka minut (u Ciebie ok. 10 min na minutę rolki).", gotowy: "" }[e] || ""} ${s.szacunek ? ` <b>Szacunek: ${minuty(s.szacunek)}${koniecEtapu(s).replace(", ", ", koniec ")}.</b>` : ""} Możesz zamknąć tę kartę: praca idzie dalej i zatrzyma się w punkcie kontrolnym.</p>
       <div class="log" id="log">Zaczynam…</div></div><button class="link" style="align-self:center" id="anuluj">Anuluj rolkę</button>`;
     odswiezLog();
   } else if (s.stan === "blad") {

@@ -261,12 +261,15 @@ def automat(rid, od_etapu=None):
                     akceptuj(rid, e, w_watku=True)
                     continue
                 return
-            ustaw_etap(rid, e, "pracuje", od=teraz())
-            log(rid, f"== {NAZWY_ETAPOW[e]} ==")
+            t_start, jedn = time.time(), jednostki_czasu(rid, e)
+            szac = szacunek_etapu(e, jedn, meta(rid))
+            ustaw_etap(rid, e, "pracuje", od=teraz(), start=t_start, szacunek=szac)
+            log(rid, f"== {NAZWY_ETAPOW[e]} ==" + (f" (szacunek ok. {max(1, round(szac / 60))} min)" if szac else ""))
             KROKI[e](rid)
             m = meta(rid)
             if m["etapy"][e]["stan"] == "pracuje":
                 ustaw_etap(rid, e, "do_decyzji", gotowe=teraz())
+            zapisz_czas_etapu(e, time.time() - t_start, jedn)
     except Anulowano:
         log(rid, "Przerwano.")
         zmien(rid, lambda m: m.update(stan="anulowana"))
@@ -915,6 +918,60 @@ def pelna(rid):
     m["ai"] = {k: bool(polecenie_ai(k)) for k in FIRMY}
     m["sek_renderu_na_sek"] = tempo_renderu()
     return m
+
+
+# ---------------------------------------------------------------- szacunki czasu etapów
+# Czas etapu = stała + tempo × jednostki (sekundy nagrań źródłowych, a dla renderu sekundy rolki).
+# Tempo uczy się z poprzednich rolek na tym komputerze (rolki/_czasy.json); domyślne to przypuszczenia dla Surface ARM.
+DOMYSLNE_TEMPO = {"nagranie": (20, 2.0), "ciecie": (30, 3.0), "plan": (40, 1.0), "podglad": (15, 0.2)}
+
+
+def dlugosc_zrodla(rid):
+    m = meta(rid)
+    if m.get("dlugosc_zrodla"):
+        return m["dlugosc_zrodla"]
+    suma = 0.0
+    for p in (folder(rid) / "zrodlo").glob("*"):
+        if p.suffix.lower() in (".mp4", ".mov", ".m4v") and ".sdr" not in p.name and "_robocza" not in p.name:
+            try:
+                suma += float(wynik(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p]).strip() or 0)
+            except Exception:
+                pass
+    if suma:
+        zmien(rid, lambda m: m.update(dlugosc_zrodla=round(suma, 1)))
+    return suma
+
+
+def jednostki_czasu(rid, e):
+    try:
+        if e == "render":
+            return float((czytaj(folder(rid) / "os.json") or {}).get("czas") or 0)
+        return dlugosc_zrodla(rid)
+    except Exception:
+        return 0.0
+
+
+def szacunek_etapu(e, jedn, m):
+    if e == "gotowy" or not jedn:
+        return None
+    if e == "render":
+        return round(jedn * tempo_renderu() * (0.5 if m.get("render_tryb") == "szybki" else 1))
+    st, tempo = DOMYSLNE_TEMPO.get(e, (20, 1.0))
+    pomiary = (czytaj(DANE / "_czasy.json") or {}).get(e, [])
+    if pomiary:  # średnie tempo z ostatnich pomiarów (stała zostaje domyślna)
+        tempo = sum(max(0.0, (t - st) / j) for t, j in pomiary) / len(pomiary)
+    return round(st + tempo * jedn)
+
+
+def zapisz_czas_etapu(e, sek, jedn):
+    if e in ("render", "gotowy") or not jedn or sek < 1:
+        return
+    try:
+        d = czytaj(DANE / "_czasy.json") or {}
+        d[e] = (d.get(e, []) + [[round(sek, 1), round(jedn, 1)]])[-10:]
+        zapisz_json(DANE / "_czasy.json", d)
+    except Exception:
+        pass
 
 
 def tempo_renderu():
