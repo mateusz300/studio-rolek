@@ -418,6 +418,9 @@ map-pin, check, trash-2, compass, construction, building, building-2, handshake,
 W tekstach *gwiazdki* = kolor akcentu. Tekst w bezpiecznej strefie: top między 220 a 1400.
 Napisy (transkrypcja na dole kadru) ustawiasz polem planu "napisy": {{"top": px od góry kadru 1920, "rozmiar": px, "max_slow": 1-3}}.
 Domyślnie top ok. 1150. Jeśli autor pisze, że napisy zasłaniają twarz lub brodę, przesuń je niżej (np. top 1300-1400) albo zmniejsz rozmiar.
+Napisy zajmują pas od ich top do top+220 px. Żaden element (karta_info, naklejka, etykieta, lista, duzy itd.) nie może wchodzić w ten pas:
+gdy przesuwasz napisy, sprawdź top wszystkich elementów i w razie kolizji przesuń elementy wyżej (nad napisy), a nie napisy.
+Zmieniaj tylko to, o co prosi autor; reszty planu nie ruszaj.
 
 Zwróć WYŁĄCZNIE poprawiony plan jako JSON o tej samej budowie (pomysl, sceny[{{nazwa,od,do,lektor,ekran,dlaczego,kadr,elementy}}], globalne, opcjonalnie napisy).
 Zachowaj pola _id istniejących elementów, nowym nadaj nowe."""
