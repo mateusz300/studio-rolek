@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<!-- Scena „mapa z lokalizacją” (skrypty/mapa.mjs). Kamera i animacje zależą tylko od t, więc każda klatka jest powtarzalna. -->
+<link rel="stylesheet" href="../node_modules/maplibre-gl/dist/maplibre-gl.css">
+<script src="../node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
+<style>
+  @font-face { font-family: "Anton"; src: url(fonty/anton-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: "Anton"; src: url(fonty/anton-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+  @font-face { font-family: "Inter Tight"; font-weight: 800; src: url(fonty/inter-tight-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: "Inter Tight"; font-weight: 800; src: url(fonty/inter-tight-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+  @font-face { font-family: "Inter Tight"; font-weight: 600; src: url(fonty/inter-tight-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: "Inter Tight"; font-weight: 600; src: url(fonty/inter-tight-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+  @font-face { font-family: "Instrument Serif"; font-style: italic; src: url(fonty/instrument-serif-latin-ext-400-italic.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: "Instrument Serif"; font-style: italic; src: url(fonty/instrument-serif-latin-400-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #111; }
+  #mapa { position: absolute; inset: 0; }
+  #warstwa { position: absolute; inset: 0; pointer-events: none; }
+  .tytul { position: absolute; left: 0; right: 0; top: 250px; text-align: center; }
+  .tytul .nad { font: italic 68px/1 "Instrument Serif"; color: var(--nad); text-shadow: 0 3px 18px rgba(0,0,0,.55); }
+  .tytul .glowny { font: 150px/0.95 "Anton"; text-transform: uppercase; color: var(--glowny); text-shadow: 0 6px 30px rgba(0,0,0,.25); }
+  .ciemny .tytul .glowny { text-shadow: 0 6px 30px rgba(0,0,0,.6); }
+  .karta { position: absolute; display: flex; align-items: center; gap: 18px; padding: 18px 28px 18px 20px; border-radius: 28px;
+           background: #fff; color: #1c1c1a; box-shadow: 0 14px 40px rgba(0,0,0,.28); transform-origin: center; white-space: nowrap; }
+  .karta .ik { width: 64px; height: 64px; border-radius: 18px; background: var(--akcent); display: grid; place-items: center; }
+  .karta .ik svg { width: 38px; height: 38px; stroke: #fff; }
+  .karta .nazwa { font: 600 34px/1.1 "Inter Tight"; }
+  .karta .czas { font: 800 44px/1 "Inter Tight"; }
+  .przyklad { position: absolute; left: 40px; top: 120px; font: 800 30px "Inter Tight"; color: #fff; background: #d33; padding: 8px 16px; border-radius: 10px; }
+  .atrybucja { position: absolute; right: 24px; bottom: 18px; font: 600 20px "Inter Tight"; color: rgba(0,0,0,.55); background: rgba(255,255,255,.7); padding: 4px 10px; border-radius: 8px; }
+  .ciemny .atrybucja { color: rgba(255,255,255,.6); background: rgba(0,0,0,.45); }
+</style>
+</head>
+<body>
+<div id="mapa"></div>
+<svg id="warstwa" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+<div id="html"></div>
+<script>
+const SVG = "http://www.w3.org/2000/svg";
+let C, map, karty = [];
+const ogranicz = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const faza = (t, od, dl) => ogranicz((t - od) / dl);
+const wInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const wOut = x => 1 - Math.pow(1 - x, 3);
+const wSprezyna = x => x >= 1 ? 1 : 1 - Math.cos(x * Math.PI * 3.2) * Math.exp(-x * 5.5) * (1 - x * .25);
+
+// Plan czasu sceny, liczony z długości: przelot kamery, pinezka, linie i karty, podtrzymanie.
+function plan(c) {
+  const D = c.dlugosc, lot = c.lot ?? D * .45;
+  return { lot, pinezka: lot - .15, linie: lot + .35, odstep: Math.min(.45, (D - lot - 1.6) / Math.max(1, c.punkty.length)) };
+}
+
+window.przygotuj = async function (cfg) {
+  C = cfg;
+  const r = document.documentElement.style;
+  r.setProperty("--akcent", C.kolor_akcent); r.setProperty("--jasny", C.kolor_jasny || "#fff");
+  // Na jasnej mapie tytuł ciemny z akcentem nad nim, na ciemnej odwrotnie (czytelność).
+  r.setProperty("--glowny", C.styl === "ciemny" ? C.kolor_akcent : (C.kolor_ciemny || "#1c1c1a"));
+  r.setProperty("--nad", C.styl === "ciemny" ? (C.kolor_jasny || "#fff") : C.kolor_akcent);
+  if (C.styl === "ciemny") document.body.classList.add("ciemny");
+  map = new maplibregl.Map({ container: "mapa", style: C.styl_url, center: C.srodek, zoom: C.zoom_od,
+    interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true, pixelRatio: 1, maxPitch: 70 });
+  await new Promise((ok, zle) => { map.once("load", ok); map.once("error", e => zle(new Error(String(e.error?.message || e)))); });
+  // Tytuł, karty punktów, napis PRZYKŁAD, atrybucja (wymagana licencją OpenStreetMap).
+  const h = document.getElementById("html");
+  if (C.tytul || C.nad) h.insertAdjacentHTML("beforeend", `<div class="tytul" id="tytul"><div class="nad">${C.nad || ""}</div><div class="glowny">${C.tytul || ""}</div></div>`);
+  if (C.przyklad) h.insertAdjacentHTML("beforeend", `<div class="przyklad">PRZYKŁAD – dane testowe</div>`);
+  h.insertAdjacentHTML("beforeend", `<div class="atrybucja">${C.atrybucja}</div>`);
+  C.punkty.forEach((p, i) => {
+    const d = document.createElement("div"); d.className = "karta";
+    d.innerHTML = `<div class="ik">${p.ikona_svg || ""}</div><div><div class="nazwa">${p.nazwa}</div><div class="czas">${p.czas || ""}</div></div>`;
+    h.appendChild(d); karty.push(d);
+  });
+  await document.fonts.ready;
+  return true;
+};
+
+function kamera(t) {
+  const P = plan(C), x = wInOut(faza(t, 0, P.lot)), dryf = Math.max(0, t - P.lot) / C.dlugosc;
+  const od = C.start || C.srodek;
+  return { center: [od[0] + (C.srodek[0] - od[0]) * x, od[1] + (C.srodek[1] - od[1]) * x],
+           zoom: C.zoom_od + (C.zoom_do - C.zoom_od) * x + dryf * .35,
+           pitch: (C.pochylenie || 0) * x, bearing: (C.obrot || 0) * x + dryf * 6 };
+}
+
+window.klatka = async function (t) {
+  map.jumpTo(kamera(t));
+  map.triggerRepaint();
+  // Czekamy, aż wszystkie kafelki widoku są wczytane i narysowane (powtarzalna klatka).
+  for (let i = 0; i < 400 && !(map.loaded() && map.areTilesLoaded()); i++) await new Promise(r => setTimeout(r, 25));
+  await new Promise(r => { map.once("render", r); map.triggerRepaint(); setTimeout(r, 500); });
+  rysujWarstwe(t);
+  return true;
+};
+
+function rysujWarstwe(t) {
+  const P = plan(C), s = document.getElementById("warstwa");
+  s.innerHTML = "";
+  const tyt = document.getElementById("tytul");
+  if (tyt) { const a = wOut(faza(t, .2, .6)), z = 1 - faza(t, P.lot - .4, .4);
+    tyt.style.opacity = Math.min(a, z); tyt.style.transform = `translateY(${(1 - a) * 40}px)`; }
+  const o = map.project(C.srodek);
+  // Linie do punktów: rysują się od pinezki, potem pojawia się karta.
+  C.punkty.forEach((p, i) => {
+    const t0 = P.linie + i * P.odstep, k = wOut(faza(t, t0, .55)), q = map.project(p.pozycja);
+    const l = document.createElementNS(SVG, "line");
+    l.setAttribute("x1", o.x); l.setAttribute("y1", o.y);
+    l.setAttribute("x2", o.x + (q.x - o.x) * k); l.setAttribute("y2", o.y + (q.y - o.y) * k);
+    l.setAttribute("stroke", C.kolor_akcent); l.setAttribute("stroke-width", 7); l.setAttribute("stroke-linecap", "round");
+    l.setAttribute("stroke-dasharray", "2 16"); l.setAttribute("opacity", k > 0 ? 1 : 0); s.appendChild(l);
+    if (k > 0) { const c = document.createElementNS(SVG, "circle");
+      c.setAttribute("cx", q.x); c.setAttribute("cy", q.y); c.setAttribute("r", 14 * wSprezyna(faza(t, t0 + .4, .5)));
+      c.setAttribute("fill", "#fff"); c.setAttribute("stroke", C.kolor_akcent); c.setAttribute("stroke-width", 6); s.appendChild(c); }
+    const d = karty[i], a = faza(t, t0 + .35, .5), w = d.offsetWidth, hh = d.offsetHeight;
+    // Karta obok punktu, po tej stronie, gdzie jest więcej miejsca, i w bezpiecznej strefie kadru.
+    // Karta po zewnętrznej stronie punktu (z dala od pinezki), żeby nie zasłaniała linii ani pinezki.
+    let x = q.x >= o.x ? q.x + 34 : q.x - w - 34, y = q.y >= o.y ? q.y + 10 : q.y - hh - 10;
+    x = ogranicz(x, 40, 1080 - 160 - w); y = ogranicz(y, 230, 1920 - 480 - hh);
+    d.style.left = x + "px"; d.style.top = y + "px"; d.style.opacity = a > 0 ? 1 : 0;
+    d.style.transform = `scale(${wSprezyna(a)})`;
+  });
+  // Pinezka mieszkania: spada z góry z odbiciem, pulsujący okrąg pod spodem.
+  const pa = faza(t, P.pinezka, .6);
+  if (pa > 0) {
+    const pul = ((t - P.pinezka) % 1.4) / 1.4, k = document.createElementNS(SVG, "circle");
+    k.setAttribute("cx", o.x); k.setAttribute("cy", o.y); k.setAttribute("r", 30 + pul * 90);
+    k.setAttribute("fill", C.kolor_akcent); k.setAttribute("opacity", (1 - pul) * .45 * ogranicz(pa * 3)); s.appendChild(k);
+    const g = document.createElementNS(SVG, "g"), y = o.y - (1 - wSprezyna(pa)) * 260, sk = 1.5;
+    g.setAttribute("transform", `translate(${o.x},${y}) scale(${sk})`);
+    g.innerHTML = `<path d="M0 0 C -6 -18 -34 -34 -34 -62 A 34 34 0 1 1 34 -62 C 34 -34 6 -18 0 0 Z" fill="${C.kolor_akcent}" stroke="#fff" stroke-width="5"/>
+      <circle cx="0" cy="-62" r="13" fill="#fff"/>`;
+    s.appendChild(g);
+  }
+}
+</script>
+</body>
+</html>

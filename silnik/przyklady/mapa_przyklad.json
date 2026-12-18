@@ -1,0 +1,19 @@
+{
+  "_uwaga": "PRZYKŁAD: lokalizacja i czasy dojścia są testowe. Podmień na prawdziwe od Mateusza i usuń pole przyklad. Współrzędne: [długość, szerokość] (z Google Maps: prawy klik > pierwsza liczba to szerokość, druga długość).",
+  "przyklad": true,
+  "styl": "jasny",
+  "dlugosc": 6,
+  "nad": "lokalizacja",
+  "tytul": "Mokotów",
+  "start": [21.012, 52.229],
+  "srodek": [21.0185, 52.1905],
+  "zoom_od": 11.2,
+  "zoom_do": 15.2,
+  "pochylenie": 45,
+  "obrot": -12,
+  "punkty": [
+    {"nazwa": "Metro", "czas": "4 min", "ikona": "train-front", "pozycja": [21.0228, 52.1935]},
+    {"nazwa": "Szkoła", "czas": "6 min", "ikona": "school", "pozycja": [21.0125, 52.1868]},
+    {"nazwa": "Park", "czas": "3 min", "ikona": "trees", "pozycja": [21.0242, 52.1872]}
+  ]
+}

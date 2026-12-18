@@ -48,6 +48,10 @@ Czasy podajesz w sekundach albo względem ujęć: `"u3+0.4"` (0,4 s po wejściu 
 
 Przejścia między ujęciami (`przejscie`): `ciecie`, `przenikanie`, `karta`, `karta_prawo`, `whip`, `kurtyna`, `zoom`, `kolo`.
 
+## Scena „mapa z lokalizacją”
+
+`node skrypty/mapa.mjs mapa.json mapa.mp4` (podgląd: `--podglad 1,4,5.9`). Przelot kamery nad miastem, pinezka mieszkania, linie do 3–4 miejsc w okolicy z kartami „metro 4 min”. Wzór: `przyklady/mapa_przyklad.json` (pola: srodek, start, tytul, nad, punkty[{nazwa, czas, ikona, pozycja}], styl jasny/ciemny/kolorowy, dlugosc, zoom_od, zoom_do, pochylenie, obrot). Kolory z `marka/marka.json`. Mapa z OpenFreeMap (dane OpenStreetMap, wolno komercyjnie, atrybucja w rogu), render potrzebuje internetu. Gotowy MP4 wstaw do rolki jako wstawkę `"tryb": "pelny"`. Pinezka tylko na rejon lub ulicę, nigdy na dokładny adres.
+
 ## Pliki
 
 - `skrypty/montuj.py` – składa rolkę z `rolka.json`
