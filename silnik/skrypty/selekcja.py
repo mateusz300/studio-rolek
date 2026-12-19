@@ -74,15 +74,17 @@ def kara_ruchu(w, vmax, kier):
         return 0.0
     k = 0.0
     r = w[:, 2]
-    if r.max() > 4 and r.min() < -4:
-        k += 0.3
+    zn = np.sign(r[np.abs(r) > 4])
+    if len(zn) and np.count_nonzero(np.diff(zn)) >= 2:
+        k += 0.3  # prawdziwe bujanie: obrót zmienia kierunek co najmniej 2 razy (jedna zmiana albo stały łuk są OK)
     if vmax > 0.8:
         proj = w[:, :2] @ kier; spd = np.hypot(w[:, 0], w[:, 1])
-        i = int(np.argmax(proj))
-        if proj[i] > 0.5 * vmax and (proj[i:].min() < 0.2 * vmax or proj.min() < -0.1 * vmax):
-            k += 0.5  # hamowanie do zatrzymania albo zawrócenie w trakcie ujęcia
-        elif proj.min() < -0.1 * vmax:
-            k += 0.5
+        tr = max(2, len(w) // 3)
+        p0, p1 = float(np.mean(proj[:tr])), float(np.mean(proj[-tr:]))
+        if p0 > 0.25 * vmax and p1 < 0.25 * p0:
+            k += 0.5  # kamera hamuje (albo staje) w trakcie ujęcia
+        elif proj.max() > 0.15 * vmax and proj.min() < -0.1 * vmax:
+            k += 0.5  # kamera zawraca w trakcie ujęcia
         elif spd.max() < 0.2 * vmax:
             k += 0.3  # sam postój w klipie, który jest przejazdem
     return k
@@ -137,6 +139,10 @@ def ocen_klip(plik, okno):
             d30 = drg30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A)]
             kr = kara_ruchu(wolny30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A)], vmax, kier)
             dr, dr_max = (float(np.mean(d30)), float(np.percentile(d30, 98))) if len(d30) else (0.0, 0.0)
+            # przy szybszym ruchu pomiar drgań rośnie sam (szum śledzenia, rolling shutter): normalizujemy prędkością okna
+            v_ok = wolny30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A), :2]
+            norm = 1 + 0.4 * (float(np.mean(np.hypot(v_ok[:, 0], v_ok[:, 1]))) if len(v_ok) else 0.0)
+            dr, dr_max = dr / norm, dr_max / norm
             wynik = {"a": a, "L": L, "ostrosc": o_, "szarpanie": st, "predkosc": pr, "jasnosc": sw, "przepalenia": pz,
                      "szarp_max": float(np.max(szarp[s][1:])) if L > 1 else 0.0, "drgania": dr, "drgania_max": dr_max, "kara_ruchu": kr}
             # ocena okna (porównujemy okna w obrębie klipu; skala ostrości jest względna)
@@ -225,7 +231,7 @@ def main():
     from concurrent.futures import ThreadPoolExecutor  # 3 klipy naraz: ffmpeg i OpenCV pracują poza GIL
 
     def jeden(p):
-        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v7"
+        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v8"
         return klucz, (pamiec.get(klucz) or ocen_klip(p, okno))
     with ThreadPoolExecutor(3) as ex:
         for i, (p, (klucz, w)) in enumerate(zip(pliki, ex.map(jeden, pliki)), 1):
