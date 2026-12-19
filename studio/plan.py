@@ -371,11 +371,11 @@ def plan_ekranow(m, uj, slowa):
                 t_ = re.sub(r"[.,!?]", "", dl["slowo"]).lower()
                 slowa_kl.append(t_)
                 # bez x/top: silnik sam rozkłada naklejki nad głową (lewo, prawo, środek), co druga z animowanym emoji
-                frazy = tekst_fraz(slowa, f)
-                an = animacja(t_) or animacja(frazy)
-                em = None if an else (emoji(t_) or (emoji(frazy) if len(elementy) % 2 == 0 else None))
+                tekst_frazy = tekst_fraz(slowa, f)
+                an = animacja(t_) or animacja(tekst_frazy)
+                em = None if an else (emoji(t_) or (emoji(tekst_frazy) if len(elementy) % 2 == 0 else None))
                 extra = {"animacja": an} if an else {"emoji": em} if em else {"ikona": ikona(t_)}
-                if an == "wykres_cen" and re.search(r"spad|tani|obniż|obniz", frazy.lower()):
+                if an == "wykres_cen" and re.search(r"spad|tani|obniż|obniz", tekst_frazy.lower()):
                     extra["w_dol"] = True
                 elementy.append(el(typ="naklejka", od=z(dl["od"]), do=z(min(slowa[f[-1]]["do"] + 0.3, dl["od"] + 2.4)), tekst=t_, **extra))
             nazwa, opis, dla = f"Scena {k + 2}", "Naklejki z kluczowymi słowami („" + "”, „".join(slowa_kl[:4]) + "”) w chwili, gdy je mówisz.", "Coś zmienia się na ekranie co 1,5–3 s."
