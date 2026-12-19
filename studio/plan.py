@@ -249,7 +249,7 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=16):
         osobne = inne_juz and max(sim(k, x) for x in inne_juz) < 0.65
         za_duzo = (ile_p.get(p, 0) >= limit_p(p) and not (osobne and ile_p.get(p, 0) < 5)) or \
                   (k.get("typ") != "detal" and len(szer_juz) >= 2 and max(sim(k, x) for x in szer_juz) >= 0.75) or \
-                  (k.get("typ") != "detal" and any(sim(k, x) >= 0.80 for x in szer_juz)) or \
+                  (k.get("typ") != "detal" and any(sim(k, x) >= 0.80 for x in inne_juz)) or \
                   (k.get("typ") == "detal" and any(sim(k, x) >= 0.70 for x in inne_juz if x.get("typ") == "detal"))
         if za_duzo and k["nr"] not in wymus:
             k["_za_duzo"] = True
