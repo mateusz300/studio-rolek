@@ -55,22 +55,36 @@ def drgania(k30):
     return np.where(np.isnan(wynik), sr if np.isfinite(sr) else 0.0, wynik), np.nan_to_num(wolny)
 
 
-def kara_ruchu(w):
-    """Kara za wolne wady ruchu w oknie (w: ruch wolny [dx, dy, obrót cdeg] na klatkę 30 kl./s):
-    kołysanie/obrót horyzontu powyżej ok. 1,2°/s, zawrócenie kamery albo hamowanie do zatrzymania w trakcie ujęcia."""
+def ruch_klipu(wolny):
+    """Najszybszy wygładzony ruch kamery w klipie [px/kl.] i jego główny kierunek (jednostkowy wektor)."""
+    xy = wolny[:, :2]; spd = np.hypot(xy[:, 0], xy[:, 1])
+    vmax = float(spd.max()) if len(spd) else 0.0
+    if vmax <= 0:
+        return 0.0, np.array([1.0, 0.0])
+    u = xy[spd > 0.5 * vmax].mean(0)
+    return vmax, u / (np.hypot(*u) or 1)
+
+
+def kara_ruchu(w, vmax, kier):
+    """Kara za wolne wady ruchu w oknie (w: ruch wolny [dx, dy, obrót] na klatkę 30 kl./s), względem ruchu całego klipu:
+    - kołysanie horyzontu: obrót zmienia kierunek w oknie (stały obrót w jedną stronę, np. łuk wokół stołu, jest OK),
+    - kamera hamuje albo zawraca w trakcie ujęcia (przejazd urwany),
+    - okno to sam postój na końcu albo początku przejazdu."""
     if len(w) < 6:
         return 0.0
-    k = 0.1 * max(0.0, float(np.mean(np.abs(w[:, 2]))) - 4)
-    xy = w[:, :2]; spd = np.hypot(xy[:, 0], xy[:, 1])
-    if spd.max() > 0.4:
-        szyb = spd > 0.5 * spd.max()
-        u = xy[szyb].mean(0); u = u / (np.hypot(*u) or 1)
-        proj = xy @ u
-        tr = len(w) // 3
-        if proj.min() < -max(0.12, 0.1 * spd.max()):
-            k += 0.5  # kamera zawraca
-        elif spd[-tr:].mean() < 0.3 * spd.max() and spd[:2 * tr].mean() > 0.5 * spd.max():
-            k += 0.3  # kamera hamuje i staje w trakcie ujęcia
+    k = 0.0
+    r = w[:, 2]
+    if r.max() > 4 and r.min() < -4:
+        k += 0.3
+    if vmax > 0.8:
+        proj = w[:, :2] @ kier; spd = np.hypot(w[:, 0], w[:, 1])
+        i = int(np.argmax(proj))
+        if proj[i] > 0.5 * vmax and (proj[i:].min() < 0.2 * vmax or proj.min() < -0.1 * vmax):
+            k += 0.5  # hamowanie do zatrzymania albo zawrócenie w trakcie ujęcia
+        elif proj.min() < -0.1 * vmax:
+            k += 0.5
+        elif spd.max() < 0.2 * vmax:
+            k += 0.3  # sam postój w klipie, który jest przejazdem
     return k
 
 
@@ -99,6 +113,7 @@ def ocen_klip(plik, okno):
     if n < 3:
         return None
     drg30, wolny30 = drgania(k30)
+    vmax, kier = ruch_klipu(wolny30)
     ostr = np.array([ostrosc(f) for f in k])
     jasn = k.reshape(n, -1).mean(1) / 255
     przep = np.array([((f > 250).mean() + (f < 6).mean()) for f in k])
@@ -120,7 +135,7 @@ def ocen_klip(plik, okno):
             pr = float(np.mean(predk[s]))
             sw = float(np.mean(jasn[s])); pz = float(np.mean(przep[s]))
             d30 = drg30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A)]
-            kr = kara_ruchu(wolny30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A)])
+            kr = kara_ruchu(wolny30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A)], vmax, kier)
             dr, dr_max = (float(np.mean(d30)), float(np.percentile(d30, 98))) if len(d30) else (0.0, 0.0)
             wynik = {"a": a, "L": L, "ostrosc": o_, "szarpanie": st, "predkosc": pr, "jasnosc": sw, "przepalenia": pz,
                      "szarp_max": float(np.max(szarp[s][1:])) if L > 1 else 0.0, "drgania": dr, "drgania_max": dr_max, "kara_ruchu": kr}
@@ -210,7 +225,7 @@ def main():
     from concurrent.futures import ThreadPoolExecutor  # 3 klipy naraz: ffmpeg i OpenCV pracują poza GIL
 
     def jeden(p):
-        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v6"
+        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v7"
         return klucz, (pamiec.get(klucz) or ocen_klip(p, okno))
     with ThreadPoolExecutor(3) as ex:
         for i, (p, (klucz, w)) in enumerate(zip(pliki, ex.map(jeden, pliki)), 1):
