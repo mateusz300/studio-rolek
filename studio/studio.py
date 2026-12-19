@@ -154,7 +154,31 @@ def info_pliku(p):
     v = next((s for s in d.get("streams", []) if s.get("codec_type") == "video"), {})
     return {"czas": float(d.get("format", {}).get("duration", 0) or 0), "rozmiar": int(d.get("format", {}).get("size", 0) or 0),
             "szer": v.get("width"), "wys": v.get("height"), "hdr": v.get("color_transfer") in ("arib-std-b67", "smpte2084"), "transfer": v.get("color_transfer"),
-            "dzwiek": any(s.get("codec_type") == "audio" for s in d.get("streams", [])), "obraz": bool(v)}
+            "dzwiek": any(s.get("codec_type") == "audio" for s in d.get("streams", [])), "obraz": bool(v), "fps": kl_s(v.get("r_frame_rate"))}
+
+
+def kl_s(r):
+    """'60000/1001' -> 59.94"""
+    try:
+        a, b = (str(r) + "/1").split("/")[:2]
+        return round(float(a) / float(b or 1), 2)
+    except Exception:
+        return None
+
+
+def uzupelnij_fps(rid):
+    """Starsze rolki nie mają kl./s w info ujęć (potrzebne do zwolnień): doczytujemy raz."""
+    m = meta(rid); f = folder(rid)
+    brak = [i for i, u in enumerate(m["pliki"].get("ujecia", [])) if "fps" not in (u.get("info") or {})]
+    if not brak:
+        return m
+    fps = {i: info_pliku(f / "zrodlo" / m["pliki"]["ujecia"][i]["plik"]).get("fps") for i in brak}
+
+    def z(m):
+        for i, v in fps.items():
+            m["pliki"]["ujecia"][i].setdefault("info", {})["fps"] = v
+    zmien(rid, z)
+    return meta(rid)
 
 
 TONEMAP = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
@@ -345,6 +369,7 @@ def krok_ciecie(rid):
         zmien(rid, lambda m: m.update(rytm=rytm_muzyki(rid)))
         m = meta(rid)
         wybor = selekcja_ujec(rid)
+        m = uzupelnij_fps(rid)
         uj = czytaj(f / "ujecia.json") or P.ujecia_prezentacji(m, m.get("rytm"), wybor)
         zapisz_json(f / "ujecia.json", uj)
         zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
@@ -368,6 +393,16 @@ def selekcja_ujec(rid, tylko_kolejnosc=False):
     uj = m["pliki"]["ujecia"]
     if not uj:
         return None
+    stara = czytaj(kat / "selekcja.json") if (kat / "selekcja.json").exists() else None
+    if tylko_kolejnosc and stara and not any(k.get("podpis") for k in stara["klipy"]):
+        # selekcja sprzed wykrywania powtórek: dolicz podpisy kadrów, opis AI zostaje
+        pliki = [f / "zrodlo" / (u.get("podglad") if u.get("podglad") and (f / "zrodlo" / u["podglad"]).exists() else u["plik"]) for u in uj]
+        log(rid, "Selekcja: szukam prawie identycznych ujęć...")
+        uruchom(rid, [PYTHON, SILNIK / "skrypty" / "selekcja.py", kat, *pliki, "--okno", "2.0"], cwd=SILNIK)
+        sel = czytaj(kat / "selekcja.json"); po_nr = {k["nr"]: k for k in stara["klipy"]}
+        for k in sel["klipy"]:
+            k.update({x: po_nr.get(k["nr"], {})[x] for x in ("pomieszczenie", "typ", "ladnosc", "duplikat_z", "opis") if x in po_nr.get(k["nr"], {})})
+        zapisz_json(kat / "selekcja.json", sel)
     if not tylko_kolejnosc or not (kat / "selekcja.json").exists():
         pliki = [f / "zrodlo" / (u.get("podglad") if u.get("podglad") and (f / "zrodlo" / u["podglad"]).exists() else u["plik"]) for u in uj]
         log(rid, f"Selekcja: oceniam {len(pliki)} klipów (stabilność, ostrość, światło)...")
@@ -392,9 +427,12 @@ def selekcja_ujec(rid, tylko_kolejnosc=False):
     wybrane, odrzucone = P.kolejnosc_prezentacji(sel["klipy"], m.get("selekcja_reczna"))
     NAZWY_P = {"lazienka": "Łazienka", "pokoj": "Pokój", "ogrod": "Ogród", "przedpokoj": "Przedpokój", "zewnatrz": "Na zewnątrz", "klatka": "Klatka"}
     nazwa = lambda k: NAZWY_P.get(k.get("pomieszczenie"), (k.get("pomieszczenie") or "").capitalize()) + (" · detal" if k.get("typ") == "detal" else "")
-    wybor = [{"i": k["nr"] - 1, "od": k["od"], "do": k["do"], "nazwa": nazwa(k)} for k in wybrane]
-    zapisz_json(kat / "wybor.json", {"wybrane": [dict(k, nazwa=nazwa(k)) for k in wybrane], "odrzucone": [dict(k, nazwa=nazwa(k)) for k in odrzucone]})
-    log(rid, f"Selekcja: {len(wybrane)} ujęć w rolce, {len(odrzucone)} odrzuconych.")
+    wybor = [{"i": k["nr"] - 1, "od": k["od"], "do": k["do"], "nazwa": nazwa(k), "pomieszczenie": k.get("pomieszczenie"),
+              "typ": k.get("typ"), "ladnosc": k.get("ladnosc")} for k in wybrane]
+    bez_p = lambda k: {x: v for x, v in k.items() if x != "podpis"}
+    zapisz_json(kat / "wybor.json", {"wybrane": [dict(bez_p(k), nazwa=nazwa(k)) for k in wybrane], "odrzucone": [dict(bez_p(k), nazwa=nazwa(k)) for k in odrzucone]})
+    pow_ = sum(1 for k in odrzucone if k.get("_powtorka_z"))
+    log(rid, f"Selekcja: {len(wybrane)} ujęć w rolce, {len(odrzucone)} odrzuconych" + (f" (w tym {pow_} prawie identycznych)." if pow_ else "."))
     return wybor
 
 
@@ -580,7 +618,7 @@ OBRAZ_DOMYSLNY = {"kontrast": "mocny", "ostrosc": "ostrzej", "tlo": "bez"}
 
 
 def obraz_rolki(m):
-    dom = dict(OBRAZ_DOMYSLNY, kontrast="naturalny", ostrosc="zwykla") if m.get("styl") == "prezentacja" else OBRAZ_DOMYSLNY
+    dom = dict(OBRAZ_DOMYSLNY, kontrast="mocny", ostrosc="zwykla", poziomy="auto") if m.get("styl") == "prezentacja" else OBRAZ_DOMYSLNY
     o = dict(dom, **(m.get("obraz") or {}))
     if m.get("rodzaj") == "spacer":  # w spacerze nie ma osoby do odcięcia od tła
         o["tlo"] = "bez"
@@ -1141,9 +1179,11 @@ def akcja(rid, d):
             except Exception as e:
                 log(rid, f"Okładki się nie udały: {e}")
         threading.Thread(target=praca, daemon=True).start()
-    elif a in ("tempo_ciec", "selekcja"):  # prezentacja: tempo cięć albo ręczna zmiana selekcji (przywróć / wyrzuć ujęcie)
+    elif a in ("tempo_ciec", "zwolnienia", "selekcja"):  # prezentacja: tempo cięć, zwolnienia albo ręczna zmiana selekcji (przywróć / wyrzuć ujęcie)
         if a == "tempo_ciec":
             zmien(rid, lambda m: m.update(tempo_ciec=d["tempo"]))
+        elif a == "zwolnienia":
+            zmien(rid, lambda m: m.update(zwolnienia="bez" if d.get("zwolnienia") == "bez" else "auto"))
         else:
             def fn(m):
                 r = m.setdefault("selekcja_reczna", {"wymuszone": [], "wyrzucone": []}); nr = int(d["nr"])
@@ -1151,7 +1191,7 @@ def akcja(rid, d):
                     if nr in r[k]: r[k].remove(nr)
                 r["wymuszone" if d["co"] == "przywroc" else "wyrzucone"].append(nr)
             zmien(rid, fn)
-        m = meta(rid)
+        m = uzupelnij_fps(rid)
         wybor = selekcja_ujec(rid, tylko_kolejnosc=True) if (folder(rid) / "selekcja" / "selekcja.json").exists() else None
         uj = P.ujecia_prezentacji(m, m.get("rytm"), wybor)
         zapisz_json(folder(rid) / "ujecia.json", uj)

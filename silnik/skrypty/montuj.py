@@ -109,6 +109,66 @@ def sdr(plik):
     return wynik
 
 
+def _probe(plik, pole):
+    return subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", f"stream={pole}", "-of", "csv=p=0", str(plik)],
+                          capture_output=True, text=True).stdout.strip()
+
+
+def kl_s(plik):
+    try:
+        a, b = (_probe(plik, "avg_frame_rate") + "/1").split("/")[:2]
+        return float(a) / float(b or 1)
+    except Exception:
+        return 30.0
+
+
+def fragment_natywny(plik, od, do):
+    """Zwolnienie nagrania HDR 50/60 kl./s: pełna kopia SDR ma tylko 30 kl./s (szybciej się liczy), więc do zwolnienia
+    robimy krótką kopię SDR samego fragmentu w pełnej płynności. Zwraca (plik, przesunięcie) albo None."""
+    plik = pathlib.Path(plik)
+    tr = _probe(plik, "color_transfer")
+    if tr not in ("arib-std-b67", "smpte2084") or kl_s(plik) <= 31:
+        return None
+    a, b = max(0.0, od - 0.2), do + 0.2
+    kat = plik.parent / ".fragmenty"; kat.mkdir(exist_ok=True)
+    cel = kat / f"{plik.stem}_{a:.2f}_{b:.2f}.mp4"
+    if not cel.exists() or cel.stat().st_mtime < plik.stat().st_mtime:
+        print(f"   kopia do zwolnienia (60 kl./s, {b - a:.1f} s): {plik.name}", flush=True)
+        lut = lut_hdr(tr); tmp = cel.with_suffix(".tmp.mp4")
+        vf = "scale=w='if(gt(iw,ih),-2,min(iw,1350))':h='if(gt(iw,ih),min(ih,1350),-2)':flags=bicubic," + f"lut3d=file={lut.name}"
+        uruchom(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(plik), "-map", "0:v:0", "-map", "0:a?", "-vf", vf,
+                 "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+                 "-c:a", "aac", str(tmp)], cwd=lut.parent)
+        os.replace(tmp, cel)
+    return cel, a
+
+
+def poziomy(plik, od, do):
+    """Automatyczne poziomy (styl Prezentacja): czerń ok. 4%, biel ok. 92%, jak we wzorach premium.
+    Mierzymy 3 klatki fragmentu; rozciągamy jasność jednakowo dla R, G i B (bez przesunięcia barw), najwyżej 1,6x."""
+    import numpy as np
+    kl = []
+    for t in (od + 0.1, (od + do) / 2, max(od, do - 0.1)):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(plik), "-frames:v", "1", "-vf", "scale=96:-2",
+                            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+        if r:
+            kl.append(np.frombuffer(r, np.uint8).reshape(-1, 3) / 255.0)
+    if not kl:
+        return ""
+    px = np.concatenate(kl)
+    y = 0.2126 * px[:, 0] + 0.7152 * px[:, 1] + 0.0722 * px[:, 2]
+    lo, hi = float(np.percentile(y, 2)), float(np.percentile(y, 98))
+    if hi - lo < 0.15:
+        return ""
+    s = min(1.6, 0.88 / (hi - lo))
+    if s <= 1.03 and lo <= 0.06:
+        return ""
+    imin = max(0.0, lo - 0.04 / s); imax = min(1.0, imin + 1 / s)
+    if imax - imin < 0.3:
+        return ""
+    return f"colorlevels=rimin={imin:.3f}:gimin={imin:.3f}:bimin={imin:.3f}:rimax={imax:.3f}:gimax={imax:.3f}:bimax={imax:.3f},"
+
+
 def dlugosc(plik):
     return float(uruchom(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(plik)]).stdout)
 
@@ -139,12 +199,19 @@ def main():
         src = sdr(sciezka(u["plik"]))
         od = u.get("od", 0); do = u.get("do", dlugosc(src))
         tempo = float(u.get("tempo", 1.0))
+        if tempo < 1:
+            fr = fragment_natywny(sciezka(u["plik"]), od, do)
+            if fr:
+                src, przes = fr; od -= przes; do -= przes
+        # zwolnienie poniżej płynności źródła (np. 0,8x z 30 kl./s): klatki pośrednie mieszane zamiast powtarzanych
+        fps_f = f"framerate=fps={FPS},settb=1/{FPS}" if tempo < 1 and kl_s(src) * tempo < FPS - 1 else f"fps={FPS}"
+        lv = poziomy(src, od, do) if (R.get("obraz") or {}).get("poziomy") == "auto" else ""
         nkl_u = max(2, round((do - od) / tempo * FPS))  # długość w pełnych klatkach, żeby przejścia nie dryfowały
         u["_d"] = nkl_u / FPS
         z0 = float(u.get("zoom", 1.0)); z1 = float(u.get("zoom_do", z0)); cx, cy = u.get("srodek", [0.5, 0.4])
         wej += ["-ss", f"{od:.3f}", "-t", f"{do - od:.3f}", "-i", str(src)]  # szybkie przewinięcie zamiast dekodowania od początku
-        v = (f"[{i}:v]trim=0:{do - od:.3f},setpts=(PTS-STARTPTS)/{tempo},scale=1080:1920:force_original_aspect_ratio=increase,"
-             f"crop=1080:1920,fps={FPS},tpad=stop_mode=clone:stop=3,trim=end_frame={nkl_u},setpts=PTS-STARTPTS,setsar=1")
+        v = (f"[{i}:v]trim=0:{do - od:.3f},setpts=(PTS-STARTPTS)/{tempo},{lv}scale=1080:1920:force_original_aspect_ratio=increase,"
+             f"crop=1080:1920,{fps_f},tpad=stop_mode=clone:stop=3,trim=end_frame={nkl_u},setpts=PTS-STARTPTS,setsar=1")
         if z0 == z1 and z0 != 1.0:  # stałe przybliżenie (jump cut / punch-in)
             v += (f",crop=w={1080 / z0:.1f}:h={1920 / z0:.1f}:x='max(0,min(iw-ow,{cx}*iw-ow/2))':y='max(0,min(ih-oh,{cy}*ih-oh/2))',"
                   f"scale=1080:1920:flags=lanczos")

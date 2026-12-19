@@ -7,3 +7,4 @@ silnik/przyklady/**/*.mp4
 __pycache__/
 .venv/
 muzyka/
+.fragmenty/

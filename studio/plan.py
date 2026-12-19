@@ -146,8 +146,9 @@ FPS = 30
 
 
 # Kolejność pomieszczeń jak we wzorach premium. Ujęcia jednego pomieszczenia zawsze obok siebie (zasada Mateusza, 19.12).
-POMIESZCZENIA = ["salon", "jadalnia", "kuchnia", "sypialnia", "pokoj", "gabinet", "garderoba", "lazienka", "przedpokoj",
-                 "balkon", "taras", "widok", "ogrod", "klatka", "inne", "zewnatrz", "dron"]
+# Po mocnym otwarciu: kolejność jak spacer po mieszkaniu (strefa dzienna, korytarz, łazienka, strefa nocna, na koniec widoki).
+POMIESZCZENIA = ["salon", "jadalnia", "kuchnia", "przedpokoj", "lazienka", "sypialnia", "pokoj", "gabinet", "garderoba", "inne",
+                 "balkon", "taras", "widok", "ogrod", "klatka", "zewnatrz", "dron"]
 PROMPT_SELEKCJA = """Jesteś montażystą rolek z prezentacją mieszkań premium. Obejrzyj obrazy: {pliki}.
 Każdy kafelek to kadr z jednego klipu, numer klipu jest w lewym górnym rogu. Ocen KAŻDY numer: {numery}.
 Zwróć wyłącznie JSON: lista obiektów {{"nr": 1, "pomieszczenie": "...", "typ": "szeroki|detal|dron", "ladnosc": 1-10, "duplikat_z": null, "opis": "3-6 słów po polsku"}}.
@@ -156,7 +157,38 @@ ladnosc: światło, kompozycja, porządek w kadrze, czy to dobre ujęcie do rekl
 Nie zgaduj pomieszczenia, gdy nie widać: wtedy "inne"."""
 
 
-def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=24):
+PROG_POWTORKI = 0.86  # podobieństwo kadrów (korelacja miniatur), od którego dwa klipy to „to samo ujęcie”
+
+
+def _norm(v):
+    n = len(v); sr = sum(v) / n
+    d = [x - sr for x in v]
+    sd = (sum(x * x for x in d) / n) ** 0.5 or 1.0
+    return [x / sd for x in d]
+
+
+def podobienstwo(p1, p2):
+    """Jak bardzo dwa klipy pokazują to samo: najwyższa korelacja z 3x3 par miniatur (początek/środek/koniec najlepszego fragmentu).
+    Odporne na inną jasność; kamera, która przejechała tę samą drogę, daje wysoką wartość w którejś parze."""
+    if not p1 or not p2:
+        return 0.0
+    a = [_norm(x) for x in p1]; b = [_norm(x) for x in p2]
+    return max(sum(x * y for x, y in zip(u, w)) / len(u) for u in a for w in b)
+
+
+def powtorki(klipy, prog=PROG_POWTORKI):
+    """Pary klipów prawie identycznych (wg podpisu wizualnego z selekcja.py): [(nr1, nr2, podobieństwo)], od najbardziej podobnych."""
+    z = [k for k in klipy if k.get("podpis")]
+    pary = []
+    for i in range(len(z)):
+        for j in range(i + 1, len(z)):
+            s = podobienstwo(z[i]["podpis"], z[j]["podpis"])
+            if s >= prog:
+                pary.append((z[i]["nr"], z[j]["nr"], round(s, 3)))
+    return sorted(pary, key=lambda x: -x[2])
+
+
+def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=16):
     """klipy: wyniki selekcji (nr od 1, ocena_tech, od, do) + opis AI (pomieszczenie, typ, ladnosc, duplikat_z).
     Zwraca (wybrane w kolejności, odrzucone z powodem). Ujęcia jednego pomieszczenia idą razem, detal co 2–3 ujęcia w obrębie pomieszczenia."""
     reczne = reczne or {}
@@ -165,17 +197,53 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=24):
         k["wynik"] = 0.5 * (k.get("ocena_tech") or 50) + 5 * (k.get("ladnosc") or 6)
     wybrane, odrzucone = [], []
     po_nr = {k["nr"]: k for k in klipy}
+    # powtórki: grupy prawie identycznych klipów (po obrazie z selekcja.py + wskazania AI). Z każdej grupy zostaje JEDNO,
+    # najlepsze ujęcie (albo to, które przywróciłeś ręcznie). Wcześniej flaga AI potrafiła wyrzucić lepsze, a zostawić duplikat.
+    rodzic = {k["nr"]: k["nr"] for k in klipy}
+
+    def szef(x):
+        while rodzic[x] != x:
+            rodzic[x] = rodzic[rodzic[x]]; x = rodzic[x]
+        return x
+    for a_, b_, _ in powtorki(klipy):
+        rodzic[szef(a_)] = szef(b_)
+    for k in klipy:
+        if k.get("duplikat_z") in po_nr:
+            rodzic[szef(k["nr"])] = szef(k["duplikat_z"])
+    grupy_p = {}
+    for k in klipy:
+        if "od" in k and k["nr"] not in wyrzuc:
+            grupy_p.setdefault(szef(k["nr"]), []).append(k)
+    for g in grupy_p.values():
+        if len(g) < 2:
+            continue
+        najl = max(g, key=lambda k: (k["nr"] in wymus, k["wynik"]))
+        for k in g:
+            if k is not najl:
+                k["_powtorka_z"] = najl["nr"]
     for k in klipy:
         powod = None
         if k["nr"] in wyrzuc: powod = "wyrzucone przez Ciebie"
         elif "od" not in k: powod = "za krótki klip"
         elif k["nr"] in wymus: powod = None
-        elif k.get("duplikat_z") in po_nr and po_nr[k["duplikat_z"]]["wynik"] >= k["wynik"]: powod = f"powtórka ujęcia {k['duplikat_z']}"
+        elif k.get("_powtorka_z"): powod = f"prawie to samo co ujęcie {k['_powtorka_z']}"
         elif (k.get("ocena_tech") or 50) < 30: powod = ", ".join(k.get("uwagi") or ["słaba jakość"])
         elif (k.get("ladnosc") or 6) <= 3 or (k.get("pomieszczenie") == "inne" and (k.get("ladnosc") or 6) <= 4): powod = "słabe ujęcie (ocena AI)"
         elif k.get("typ") == "detal" and (k.get("ocena_tech") or 50) < 45: powod = "detal: " + ", ".join(k.get("uwagi") or ["słaba jakość"])
         (odrzucone.append(dict(k, powod=powod)) if powod else wybrane.append(k))
-    if len(wybrane) > max_ujec:  # rolka ok. 20–35 s jak we wzorach
+    # najwyżej 3 ujęcia z jednego pomieszczenia (salon 4): kolejne kadry tego samego wnętrza nudzą
+    limit_p = lambda p: 4 if p in ("salon", "dron") else 3
+    ile_p = {}
+    for k in sorted(wybrane, key=lambda k: (k["nr"] not in wymus, -k["wynik"])):
+        p = k.get("pomieszczenie")
+        if not p or p == "inne":
+            continue
+        ile_p[p] = ile_p.get(p, 0) + 1
+        if ile_p[p] > limit_p(p) and k["nr"] not in wymus:
+            k["_za_duzo"] = True
+    odrzucone += [dict(k, powod="już są 3 lepsze ujęcia tego pomieszczenia") for k in wybrane if k.get("_za_duzo")]
+    wybrane = [k for k in wybrane if not k.get("_za_duzo")]
+    if len(wybrane) > max_ujec:  # rolka ok. 20–30 s, ok. 14–16 ujęć
         wybrane.sort(key=lambda k: -k["wynik"])
         odrzucone += [dict(k, powod="za dużo ujęć, słabsze odpadło") for k in wybrane[max_ujec:] if k["nr"] not in wymus]
         wybrane = [k for k in wybrane[:max_ujec]] + [k for k in wybrane[max_ujec:] if k["nr"] in wymus]
@@ -185,7 +253,7 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=24):
     for k in wybrane:
         p = k.get("pomieszczenie") if k.get("pomieszczenie") in POMIESZCZENIA else "inne"
         grupy.setdefault(p, []).append(k)
-    otw = max((k for k in wybrane if k.get("typ") != "detal" and k.get("pomieszczenie") not in ("dron", "zewnatrz", "klatka")), key=lambda k: k["wynik"], default=None)
+    otw = max((k for k in wybrane if k.get("typ") != "detal" and k.get("pomieszczenie") not in ("dron", "zewnatrz", "klatka", "przedpokoj", "inne", "garderoba")), key=lambda k: k["wynik"], default=None)
     porz = sorted(grupy, key=POMIESZCZENIA.index)
     if otw:  # najładniejsze wnętrze otwiera rolkę razem ze swoim pomieszczeniem
         p0 = otw.get("pomieszczenie") if otw.get("pomieszczenie") in POMIESZCZENIA else "inne"
@@ -204,8 +272,8 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=24):
         if otw in szer:
             szer.remove(otw); szer.insert(0, otw)
         seq = []
-        while szer or det:  # dwa szerokie, detal, dwa szerokie, detal...
-            seq += szer[:2]; szer = szer[2:]
+        while szer or det:  # szeroki, detal, szeroki, detal... (najpierw widać, gdzie jesteśmy, potem szczegół)
+            seq += szer[:1]; szer = szer[1:]
             if det: seq.append(det.pop(0))
             if not szer: seq += det; det = []
         wynik += seq
@@ -213,15 +281,38 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=24):
 
 
 def ujecia_prezentacji(m, rytm=None, wybor=None):
-    """Równe ujęcia w takt muzyki: każde trwa tyle samo uderzeń, cięcie wypada na uderzeniu.
-    Gdy ujęć jest mało, każde dostaje więcej uderzeń (rolka ma ok. 20–35 s).
+    """Ujęcia w takt muzyki: cięcie zawsze na uderzeniu. Tryb „szybkie”: każde ujęcie tyle samo uderzeń.
+    „spokojne”/„wolne”: ujęcie trwa tyle, ile płynny ruch kamery z selekcji (nudne pomieszczenia krócej), max ok. 30 s rolki.
     wybor: kolejność z selekcji [{"i": indeks pliku, "od", "do" najlepszego fragmentu, "nazwa"}]."""
     wszystkie = m["pliki"]["ujecia"]
     if wybor:
-        uj = [dict(wszystkie[w["i"]], _okno=(w["od"], w["do"]), nazwa=w.get("nazwa", "")) for w in wybor if w["i"] < len(wszystkie)]
+        uj = [dict(wszystkie[w["i"]], _okno=(w["od"], w["do"]), nazwa=w.get("nazwa", ""), pomieszczenie=w.get("pomieszczenie"), ladnosc=w.get("ladnosc"))
+              for w in wybor if w["i"] < len(wszystkie)]
     else:
         uj = wszystkie
     okres = (rytm or {}).get("okres") or 0.6
+    # zwolnienia: nagrania 50+ kl./s grają w połowie prędkości (płynnie, bo rolka ma 30 kl./s). "bez" = wszystko w normalnym tempie.
+    zw = m.get("zwolnienia") or "auto"
+    # 50/60 kl./s: pół prędkości bez utraty płynności; 30 kl./s: lekko, 0,8x (klatki pośrednie mieszane w silniku)
+    tempo_u = lambda u: 1.0 if zw != "auto" else (0.5 if ((u.get("info") or {}).get("fps") or 30) >= 49 else 0.8)
+    tryb = m.get("tempo_ciec") or "spokojne"
+    zakres = {"spokojne": (1.2, 3.4), "wolne": (1.6, 4.0)}.get(tryb)
+    if zakres:  # długość ujęcia = długość płynnego ruchu kamery z selekcji, dociągnięta do całych uderzeń
+        dlug = []
+        for u in uj:
+            tp = tempo_u(u)
+            chce = ((u["_okno"][1] - u["_okno"][0]) if u.get("_okno") else 2.0) / tp
+            nudne = u.get("pomieszczenie") in ("przedpokoj", "inne", "garderoba") or (u.get("ladnosc") or 6) <= 5
+            gora = min(zakres[1], 1.6) if nudne else zakres[1]
+            chce = max(zakres[0], min(gora, chce))
+            kk = max(1, round(chce / okres))
+            if okres < 0.55 and kk % 2:  # szybka muzyka: parzyście uderzeń, cięcia na mocnych częściach taktu
+                kk += 1 if (kk + 1) * okres <= gora + 0.3 else -1
+            dlug.append(max(1, kk))
+        while sum(dlug) * okres > 30 and max(dlug) > 1:  # rolka najwyżej ok. 30 s: skracamy najdłuższe
+            dlug[dlug.index(max(dlug))] -= 1
+    else:
+        dlug = None
     cel = TEMPO_CIEC.get(m.get("tempo_ciec") or "spokojne", 1.2)
     k = max(1, round(cel / okres))
     while len(uj) * k * okres < 18 and k * okres < 4:
@@ -229,17 +320,21 @@ def ujecia_prezentacji(m, rytm=None, wybor=None):
     out, bity = [], 0
     for i, u in enumerate(uj):
         dl = (u.get("info") or {}).get("czas") or 6
-        kk = k
-        while kk > 1 and 0.5 + kk * okres > dl - 0.1:  # krótkie ujęcie: mniej uderzeń
+        tp = tempo_u(u)
+        kk = dlug[i] if dlug else k
+        while kk > 1 and 0.5 + kk * okres * tp > dl - 0.1:  # krótkie ujęcie: mniej uderzeń
             kk -= 1
         # granice w klatkach liczone od początku rolki, żeby błędy zaokrągleń się nie sumowały
         a, b = round(bity * okres * FPS), round((bity + kk) * okres * FPS)
         d = (b - a) / FPS + (1 / FPS if i < len(uj) - 1 else 0)  # cięcie „zjada” 1 klatkę w silniku
-        od = 0.5 if dl > d + 0.7 else 0
+        d_zr = d * tp  # tyle sekund nagrania zużywa ujęcie (przy zwolnieniu połowa)
+        od = 0.5 if dl > d_zr + 0.7 else 0
         if u.get("_okno"):  # środek najlepszego fragmentu z selekcji
             srodek = (u["_okno"][0] + u["_okno"][1]) / 2
-            od = max(0.0, min(dl - d - 0.05, srodek - d / 2))
-        e = {"plik": "zrodlo/" + u["plik"], "od": round(od, 3), "do": round(min(dl - 0.05, od + d), 3), "nazwa": u.get("nazwa", "")}
+            od = max(0.0, min(dl - d_zr - 0.05, srodek - d_zr / 2))
+        e = {"plik": "zrodlo/" + u["plik"], "od": round(od, 3), "do": round(min(dl - 0.05, od + d_zr), 3), "nazwa": u.get("nazwa", "")}
+        if tp != 1.0:
+            e["tempo"] = tp
         if i:
             e["przejscie"] = "ciecie"
         out.append(e); bity += kk

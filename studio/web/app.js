@@ -315,7 +315,7 @@ function kartaDecyzji(e) {
 
 // Wygląd obrazu wybierany przy każdej rolce. Domyślnie ostro i kontrastowo, tło bez zmian.
 const OBRAZ_DOMYSLNY = { kontrast: "mocny", ostrosc: "ostrzej", tlo: "bez" };
-const obrazRolki = m => ({ ...OBRAZ_DOMYSLNY, ...(m.obraz || {}) });
+const obrazRolki = m => ({ ...OBRAZ_DOMYSLNY, ...(m.styl === "prezentacja" ? { kontrast: "mocny", ostrosc: "zwykla", poziomy: "auto" } : {}), ...(m.obraz || {}) });
 function panelObrazu(m) {
   const o = obrazRolki(m);
   const rzad = (klucz, nazwa, opcje) => `<div class="maly-tekst" style="font-weight:700;margin-top:4px">${nazwa}</div><div class="pigulki">${opcje.map(([v, t]) =>
@@ -324,6 +324,7 @@ function panelObrazu(m) {
     <b style="font-size:14px">Wygląd obrazu</b>
     ${rzad("kontrast", "Kontrast", [["naturalny", "Naturalny"], ["mocny", "Mocny"]])}
     ${rzad("ostrosc", "Ostrość", [["zwykla", "Zwykła"], ["ostrzej", "Ostrzej"], ["mocno", "Mocno"]])}
+    ${m.styl === "prezentacja" ? rzad("poziomy", "Czerń i biel", [["auto", "Wyrównaj każde ujęcie"], ["bez", "Jak w nagraniu"]]) : ""}
     ${m.rodzaj === "spacer" ? "" : rzad("tlo", "Tło za Tobą", [["bez", "Bez zmian"], ["lekko", "Lekko rozmyte"], ["mocno", "Mocno rozmyte"]])}
     ${o.tlo !== "bez" && m.rodzaj !== "spacer" ? `<p class="maly-tekst">Rozmycie zobaczysz dopiero w gotowej rolce. Render potrwa dłużej.</p>` : ""}</div>`;
 }
@@ -478,7 +479,7 @@ function panelCieciaSpaceru(l) {
   const grajC = () => {
     if (PC.gra) return zatrzymajC();
     const vids = [...document.querySelectorAll("#ekc video")]; if (!vids.length) return;
-    const starty = []; let s = 0; uj.forEach(u => { starty.push(s); s += Math.max(0.1, (u.do - u.od)) + (u.stopklatka || 0); }); const L = s;
+    const starty = []; let s = 0; uj.forEach(u => { starty.push(s); s += Math.max(0.1, (u.do - u.od) / (u.tempo || 1)) + (u.stopklatka || 0); }); const L = s;
     PC.audio = [];
     if (m.pliki.muzyka) { const a = new Audio(`/pliki/${m.id}/zrodlo/${encodeURIComponent(m.pliki.muzyka)}`); a._od = m.styl === "prezentacja" ? (m.rytm?.pierwsze || 0) : 0; a._opozn = 0; a.volume = m.styl === "prezentacja" ? 1 : 0.35; PC.audio.push(a); }
     if (m.pliki.lektor && m.styl !== "prezentacja") { const a = new Audio(`/pliki/${m.id}/zrodlo/${encodeURIComponent(m.pliki.lektor)}`); a._od = 0; a._opozn = 0.3; PC.audio.push(a); }
@@ -492,9 +493,9 @@ function panelCieciaSpaceru(l) {
       let k = starty.length - 1; while (k > 0 && starty[k] > t) k--;
       if (k !== akt) {
         vids.forEach((v, i) => { v.style.opacity = i === k ? 1 : 0; if (i !== k) v.pause(); });
-        const v = vids[k]; v.currentTime = uj[k].od + (t - starty[k]); v.play().catch(() => {}); akt = k;
+        const v = vids[k]; v.playbackRate = uj[k].tempo || 1; v.currentTime = uj[k].od + (t - starty[k]) * (uj[k].tempo || 1); v.play().catch(() => {}); akt = k;
         if (vids[k + 1]) vids[k + 1].currentTime = uj[k + 1].od;  // następne ujęcie gotowe na swoim początku
-        document.getElementById("ujc").textContent = `ujęcie ${k + 1}/${uj.length}${uj[k].nazwa ? " · " + uj[k].nazwa : ""}`;
+        document.getElementById("ujc").textContent = `ujęcie ${k + 1}/${uj.length}${uj[k].nazwa ? " · " + uj[k].nazwa : ""}${uj[k].tempo < 1 ? " · zwolnione" : ""}`;
       }
       const v = vids[k]; if (v.currentTime >= uj[k].do - 0.02) v.pause();  // stopklatka na końcu
       document.getElementById("tcc").textContent = czas(t);
@@ -514,8 +515,11 @@ function panelCieciaSpaceru(l) {
   const rys = () => {
     const tempo = m.tempo_ciec || "spokojne";
     l.innerHTML = m.styl === "prezentacja" ? `<div class="karta panel"><b style="font-size:16px">Rytm cięć</b>
-    <p class="maly-tekst">${m.rytm ? `Muzyka: ${Math.round(m.rytm.bpm)} BPM, uderzenie co ${m.rytm.okres.toFixed(2).replace(".", ",")} s. Każde ujęcie trwa tyle samo uderzeń, a cięcie wypada na uderzeniu.` : "Brak muzyki: tnę równo co ok. 1,2 s. Wgraj muzykę w etapie Nagranie, a cięcia wpadną w jej rytm."} Bez lektora i napisów.</p>
-    <div class="pigulki">${[["szybkie", "Szybkie (ok. 0,6 s)"], ["spokojne", "Spokojne (ok. 1,2 s)"], ["wolne", "Wolne (ok. 1,6 s)"]].map(([k, n]) => `<button type="button" data-tempo="${k}" class="${tempo === k ? "akt" : ""}">${n}</button>`).join("")}</div>
+    <p class="maly-tekst">${m.rytm ? `Muzyka: ${Math.round(m.rytm.bpm)} BPM, uderzenie co ${m.rytm.okres.toFixed(2).replace(".", ",")} s. Ujęcie trwa tyle, ile płynny ruch kamery (nudniejsze krócej), zawsze całe uderzenia, więc cięcie wypada w takt.` : "Brak muzyki: tnę równo co ok. 1,2 s. Wgraj muzykę w etapie Nagranie, a cięcia wpadną w jej rytm."} Bez lektora i napisów.</p>
+    <div class="pigulki">${[["szybkie", "Szybkie (równo ok. 0,6 s)"], ["spokojne", "Spokojne (wg ruchu kamery, 1,2–3,4 s)"], ["wolne", "Wolne (wg ruchu, 1,6–4 s)"]].map(([k, n]) => `<button type="button" data-tempo="${k}" class="${tempo === k ? "akt" : ""}">${n}</button>`).join("")}</div>
+    <b style="margin-top:10px;display:block">Zwolnienia</b>
+    <p class="maly-tekst">${uj.some(u => u.tempo < 1) ? `${uj.filter(u => u.tempo < 1).length} z ${uj.length} ujęć gra w połowie prędkości (nagrania 60 kl./s, płynnie).` : "Zwolnić można tylko nagrania 50–60 kl./s (np. 4K60). W tej rolce takich nie ma albo zwolnienia są wyłączone."}</p>
+    <div class="pigulki">${[["auto", "Zwolnij nagrania 60 kl./s"], ["bez", "Normalne tempo"]].map(([k, n]) => `<button type="button" data-zw="${k}" class="${(m.zwolnienia || "auto") === k ? "akt" : ""}">${n}</button>`).join("")}</div>
     <p class="maly-tekst">Kolejność jak we wzorach: najładniejsze ujęcie na start, salon i kuchnia, detale co 2–3 ujęcia, sypialnia, łazienka, balkon, a na koniec dron albo widok.</p></div>` + podgladCieciaHTML() + selekcjaHTML() + ujeciaHTML() : `<div class="karta panel"><b style="font-size:16px">Tekst lektora</b>
     <p class="maly-tekst">Szkic z danych oferty. Popraw go, przeczytaj i nagraj telefonem (wystarczy dyktafon). Potem wgraj plik lektora w etapie Nagranie albo tutaj.</p>
     <textarea id="lt" rows="6" class="pole" style="border:1px solid var(--linia2);border-radius:10px;padding:10px;font-size:15px;line-height:1.6">${esc(d.lektor_tekst || "")}</textarea>
@@ -528,7 +532,8 @@ function panelCieciaSpaceru(l) {
   l.onclick = async e => {
     const t = e.target;
     if (t.id === "grajc") return grajC();
-    if (t.dataset.sel || t.dataset.tempo || t.id === "zuj" || t.dataset.gora) zatrzymajC();
+    if (t.dataset.sel || t.dataset.tempo || t.dataset.zw || t.id === "zuj" || t.dataset.gora) zatrzymajC();
+    if (t.dataset.zw) { R = await akcja(m.id, { akcja: "zwolnienia", zwolnienia: t.dataset.zw }); toast(t.dataset.zw === "bez" ? "Ujęcia w normalnym tempie." : "Nagrania 60 kl./s zwolnione o połowę."); return panelCieciaSpaceru(l); }
     if (t.id === "zlt") { R = await akcja(m.id, { akcja: "zapisz_lektor_tekst", tekst: $("#lt").value }); toast("Tekst zapisany."); }
     if (t.id === "zuj") { R = await akcja(m.id, { akcja: "zapisz_ujecia", ujecia: uj }); toast("Ujęcia zapisane."); }
     if (t.dataset.gora) { const i = +t.dataset.gora; [uj[i - 1], uj[i]] = [uj[i], uj[i - 1]]; delete uj[0].przejscie; uj[i].przejscie ??= m.styl === "prezentacja" ? "ciecie" : "karta"; rys(); }

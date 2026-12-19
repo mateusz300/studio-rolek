@@ -20,12 +20,30 @@ def klatki(plik):
     return np.frombuffer(buf[:n * W * H], np.uint8).reshape(n, H, W)
 
 
+def ostrosc(f):
+    """Ostrość krawędzi niezależna od ilości faktury: gładka biała ściana nie jest „nieostra”.
+    Liczymy tylko na najmocniejszych krawędziach kadru: stosunek laplasjanu (drugiej pochodnej) do gradientu.
+    Rozmyta krawędź ma szeroki, łagodny profil, więc ten stosunek spada niezależnie od tego, ile krawędzi jest w kadrze."""
+    f = f.astype(np.float32)
+    gx = cv2.Sobel(f, cv2.CV_32F, 1, 0, ksize=3); gy = cv2.Sobel(f, cv2.CV_32F, 0, 1, ksize=3)
+    g = np.sqrt(gx * gx + gy * gy)
+    prog = max(float(np.percentile(g, 97)), 8.0)  # najmocniejsze 3% krawędzi, a gdy kadr prawie pusty: tylko wyraźne
+    m = g >= prog
+    if m.sum() < 30:
+        return 50.0  # brak krawędzi (np. sufit): nie da się ocenić, nie karzemy
+    lap = np.abs(cv2.Laplacian(f, cv2.CV_32F, ksize=3))
+    return float(100 * np.mean(lap[m]) / np.mean(g[m]))
+
+
+DLUGOSCI = (1.2, 1.6, 2.0, 2.6, 3.4)  # możliwe długości fragmentu [s]: dłuższy, gdy ruch kamery długo jest płynny
+
+
 def ocen_klip(plik, okno):
     k = klatki(plik)
     n = len(k)
     if n < 3:
         return None
-    ostr = np.array([cv2.Laplacian(f, cv2.CV_64F).var() for f in k])
+    ostr = np.array([ostrosc(f) for f in k])
     jasn = k.reshape(n, -1).mean(1) / 255
     przep = np.array([((f > 250).mean() + (f < 6).mean()) for f in k])
     ruch = np.zeros((n, 2))
@@ -35,25 +53,41 @@ def ocen_klip(plik, okno):
         ruch[i] = (dx, dy)
     szarp = np.r_[0, np.linalg.norm(np.diff(ruch, axis=0), axis=1)]  # zmiana prędkości między klatkami
     predk = np.linalg.norm(ruch, axis=1)
-    L = max(3, int(round(okno * FPS_A)))
-    if n <= L:
-        a_list = [0]; L = n
-    else:
-        a_list = range(0, n - L + 1)
-    najl = None
-    for a in a_list:
-        s = slice(a, a + L)
-        o_ = float(np.median(ostr[s]))
-        st = float(np.mean(szarp[s][1:])) if L > 1 else 0.0
-        pr = float(np.mean(predk[s]))
-        sw = float(np.mean(jasn[s])); pz = float(np.mean(przep[s]))
-        wynik = {"a": a, "ostrosc": o_, "szarpanie": st, "predkosc": pr, "jasnosc": sw, "przepalenia": pz}
-        # ocena okna (porównujemy okna w obrębie klipu; skala ostrości jest względna)
-        wynik["_s"] = np.log1p(o_) - 0.35 * st - 0.04 * max(0, pr - 6) - 3 * pz - 2 * abs(sw - 0.5) ** 2 + (0.15 if a >= FPS_A * 0.4 else 0)
-        if najl is None or wynik["_s"] > najl["_s"]:
-            najl = wynik
+    def najlepsze(L):
+        a_list = [0] if n <= L else range(0, n - L + 1)
+        L = min(L, n)
+        najl = None
+        for a in a_list:
+            s = slice(a, a + L)
+            o_ = float(np.median(ostr[s]))
+            st = float(np.mean(szarp[s][1:])) if L > 1 else 0.0
+            pr = float(np.mean(predk[s]))
+            sw = float(np.mean(jasn[s])); pz = float(np.mean(przep[s]))
+            wynik = {"a": a, "L": L, "ostrosc": o_, "szarpanie": st, "predkosc": pr, "jasnosc": sw, "przepalenia": pz,
+                     "szarp_max": float(np.max(szarp[s][1:])) if L > 1 else 0.0}
+            # ocena okna (porównujemy okna w obrębie klipu; skala ostrości jest względna)
+            wynik["_s"] = np.log1p(o_) - 0.35 * st - 0.04 * max(0, pr - 6) - 3 * pz - 2 * abs(sw - 0.5) ** 2 + (0.15 if a >= FPS_A * 0.4 else 0)
+            if najl is None or wynik["_s"] > najl["_s"]:
+                najl = wynik
+        return najl
+    baza = najlepsze(max(3, int(round(okno * FPS_A))))
+    najl = baza
+    # „ruch”: najdłuższy fragment, w którym kamera dalej jedzie płynnie (bez szarpnięcia i bez spadku jakości),
+    # żeby ujęcie nie urywało ruchu w połowie
+    for d in DLUGOSCI:
+        L = int(round(d * FPS_A))
+        if L > n:
+            break
+        w = najlepsze(L)
+        if w["_s"] >= baza["_s"] - 0.12 and w["szarp_max"] <= max(2.5, 3 * baza["szarpanie"] + 1):
+            if w["L"] >= najl["L"]:
+                najl = w
+    L = najl["L"]
     od = najl["a"] / FPS_A
-    return {"od": round(od, 2), "do": round(od + L / FPS_A, 2), "dlugosc": round(n / FPS_A, 2),
+    # podpis wizualny do wykrywania powtórek między klipami: 3 miniatury 12x21 (początek, środek, koniec okna)
+    a0 = najl["a"]
+    podpis = [cv2.resize(k[min(n - 1, a0 + j)], (12, 21), interpolation=cv2.INTER_AREA).flatten().tolist() for j in (0, L // 2, L - 1)]
+    return {"podpis": podpis, "od": round(od, 2), "do": round(od + L / FPS_A, 2), "dlugosc": round(n / FPS_A, 2),
             "ostrosc": round(najl["ostrosc"], 1), "szarpanie": round(najl["szarpanie"], 2), "predkosc": round(najl["predkosc"], 2),
             "jasnosc": round(najl["jasnosc"], 3), "przepalenia": round(najl["przepalenia"], 3)}
 
@@ -63,13 +97,14 @@ def oceny_0_100(wyniki):
     ok = [w for w in wyniki if w]
     if not ok:
         return
-    lo = np.log1p([w["ostrosc"] for w in ok]); lo_min, lo_max = lo.min(), max(lo.max(), lo.min() + 1e-6)
+    # ostrość względem typowo ostrych klipów tej rolki (80. percentyl), a nie min-max: najgorszy klip nie jest z automatu „nieostry”
+    ref = max(1e-6, float(np.percentile([w["ostrosc"] for w in ok], 80)))
     for w in ok:
-        o = (np.log1p(w["ostrosc"]) - lo_min) / (lo_max - lo_min)                # 0..1 względem najostrzejszego
+        o = float(np.clip(1 + np.log(max(w["ostrosc"], 1e-6) / ref) / np.log(2.5), 0, 1))  # 1 = jak najostrzejsze, 0 = 2,5x mniej ostre
         st = 1 / (1 + w["szarpanie"] / 3.0)                                       # 1 = płynnie
         sw = max(0.0, 1 - 4 * (w["jasnosc"] - 0.5) ** 2 - 4 * w["przepalenia"])  # 1 = dobrze naświetlone
         w["ocena_tech"] = int(round(100 * (0.4 * o + 0.4 * st + 0.2 * sw)))
-        w["uwagi"] = [x for x, war in [("nieostre", o < 0.25), ("drga", st < 0.45), ("ciemne", w["jasnosc"] < 0.22),
+        w["uwagi"] = [x for x, war in [("nieostre", o < 0.35), ("drga", st < 0.45), ("ciemne", w["jasnosc"] < 0.22),
                                        ("prześwietlone", w["jasnosc"] > 0.8 or w["przepalenia"] > 0.15), ("szybki ruch", w["predkosc"] > 12)] if war]
 
 
@@ -114,7 +149,7 @@ def main():
     from concurrent.futures import ThreadPoolExecutor  # 3 klipy naraz: ffmpeg i OpenCV pracują poza GIL
 
     def jeden(p):
-        klucz = f"{p.name}|{p.stat().st_size}|{okno}"
+        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v3"
         return klucz, (pamiec.get(klucz) or ocen_klip(p, okno))
     with ThreadPoolExecutor(3) as ex:
         for i, (p, (klucz, w)) in enumerate(zip(pliki, ex.map(jeden, pliki)), 1):
