@@ -11,3 +11,4 @@ Każda uwaga do gotowej rolki: sekunda + co zmienić + dlaczego. Claude dopisuje
 - Przykładowe liczby z wzorów (cena, metraż, pokoje) nigdy nie trafiają do rolki pokazywanej Mateuszowi. Bez prawdziwych liczb zapytaj albo pomiń planszę z ceną.
 - Grafiki (karty, naklejki, etykiety) nigdy nie zasłaniają twarzy Mateusza ani nie nachodzą na napisy. Napisy pod brodą (broda ok. 1230 px), grafiki nad głową, z boku albo za postacią.
 - Grafiki pojawiają się w różnych miejscach (pole "miejsce": gora_lewo/gora_srodek/gora_prawo/bok_lewo/bok_prawo), nigdy dwie po kolei w tym samym; wejście z kierunku swojej strony.
+- Tytuł na start (duży napis) zawsze za Mateuszem (warstwa "za"), także w szybkim renderze; nigdy nie zasłania głowy. Naklejki z animowanym emoji, gdzie pasuje sens, a nie same statyczne ikony.

@@ -25,12 +25,19 @@ enk = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_f
                         "-vf", f"scale={W}:{H}:flags=bicubic", "-c:v", "ffv1", "-pix_fmt", "gray", wyj], stdin=subprocess.PIPE)
 poprz, i = None, 0
 CO = int(__import__("os").environ.get("MASKA_CO", 2))
+# MASKA_OKNA="0-2.5,10.2-12": maska tylko w tych przedziałach sekund (poza nimi czarna klatka, bez liczenia modelu)
+OKNA = [tuple(map(float, o.split("-"))) for o in __import__("os").environ.get("MASKA_OKNA", "").split(",") if "-" in o]
+FPSF = eval(fps)
+pusta = np.zeros((h, w), np.uint8).tobytes()
 while True:
     buf = dek.stdout.read(w * h * 3)
     if len(buf) < w * h * 3: break
+    if OKNA and not any(a <= i / FPSF <= b for a, b in OKNA):
+        enk.stdin.write(pusta); poprz = None; i += 1
+        continue
     klatka = np.frombuffer(buf, np.uint8).reshape(h, w, 3)
     if i % CO == 0 or poprz is None:  # model co drugą klatkę (2x szybciej), pomiędzy wygładzenie w czasie
-        wynik = seg.segment_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(klatka)), int(i * 1000 / eval(fps)))
+        wynik = seg.segment_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(klatka)), int(i * 1000 / FPSF))
         osoba = 1.0 - wynik.confidence_masks[0].numpy_view()  # klasa 0 = tło
         osoba = cv2.resize(osoba, (w, h), interpolation=cv2.INTER_LINEAR)
     # wygładzenie w czasie (mniej migotania krawędzi) i zmiękczenie brzegu

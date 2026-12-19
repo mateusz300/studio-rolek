@@ -289,7 +289,7 @@ function kartaDecyzji(e) {
   return `<div class="decyzja"><h2>Twoja decyzja: ${ETAPY.find(x => x[0] === e)[1].toLowerCase()}</h2>
     <div class="liczby">${liczby.map(([a, b]) => `<div><span>${a}</span><b>${esc(b ?? "–")}</b></div>`).join("")}</div>
     ${s.blad_poprawki ? `<div class="blad">Poprawka się nie udała: ${esc(s.blad_poprawki)}</div>` : ""}
-    ${e === "podglad" ? `<div class="pigulki" title="Szybki render pomija wycinanie tła: napisy nie chowają się za Tobą.">${[["pelny", "Pełny (tekst za Tobą)"], ["szybki", "Szybki, bez wycinania"]].map(([k, n]) => `<button type="button" data-tryb="${k}" class="${(m.render_tryb || "pelny") === k ? "akt" : ""}">${n}</button>`).join("")}</div>` : ""}
+    ${e === "podglad" ? `<div class="pigulki" title="Szybki render wycina tło tylko pod planszami za Tobą (np. tytułem na start), a napisy na dole są na wierzchu.">${[["pelny", "Pełny (tekst za Tobą)"], ["szybki", "Szybki, bez wycinania"]].map(([k, n]) => `<button type="button" data-tryb="${k}" class="${(m.render_tryb || "pelny") === k ? "akt" : ""}">${n}</button>`).join("")}</div>` : ""}
     <button class="btn ${e === "gotowy" ? "zielony" : "glowny"}" data-a="akceptuj">${przycisk}</button>
     ${e === "gotowy" && d.kontrola ? `<a class="btn" href="/pliki/${m.id}/${d.kontrola}" target="_blank">Przejrzyj klatka po klatce</a>` : ""}
     <details ${s.blad_poprawki ? "open" : ""}><summary class="btn" style="list-style:none">Poproś o poprawki</summary>

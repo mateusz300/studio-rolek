@@ -455,13 +455,14 @@ def krok_render(rid):
     plik_rolki = f / "rolka.json"
     if meta(rid).get("render_tryb") == "szybki":  # bez wycinania tła: wszystko na wierzchu, ok. 2x szybciej
         r = czytaj(plik_rolki)
-        for e in r.get("elementy", []):
-            e.pop("warstwa", None)
+        # Krótkie plansze „za Tobą” (np. tytuł na start) zostają: silnik liczy maskę tylko w ich oknach czasu, więc to tanie.
+        # Wycinanie przez całą rolkę (napisy za Tobą, ujęcia za Tobą) w szybkim trybie pomijamy.
         if isinstance(r.get("styl_napisow"), dict):
             r["styl_napisow"].pop("warstwa", None)
+        r["wstawki"] = [w for w in r.get("wstawki", []) if w.get("tryb") != "za_toba"]
         plik_rolki = f / "rolka_szybki.json"
         zapisz_json(plik_rolki, r)
-        log(rid, "Szybki render: bez wycinania tła (napisy na wierzchu).")
+        log(rid, "Szybki render: wycinanie tła tylko pod planszami za Tobą.")
     uruchom(rid, [PYTHON, SILNIK / "skrypty" / "montuj.py", plik_rolki], cwd=SILNIK)
     kontrola = kontrola_techniczna(rid, w)
     zmien(rid, lambda m: (m["etapy"]["render"].update(czas_renderu=round(time.time() - t0)), m["etapy"]["gotowy"].update(kontrola=kontrola)))

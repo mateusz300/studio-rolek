@@ -151,6 +151,20 @@ IKONY = [(r"taras|balkon|słoń|slon|ogród|ogrod", "sun"), (r"metro|tramwaj|poc
          (r"sypial|łóżk|lozk", "bed"), (r"salon|kanap", "sofa"), (r"cena|zł|kredyt|rata", "banknote"), (r"ochron|monitor|bezpiecz", "shield-check")]
 
 
+# Słowo z nagrania -> animowane emoji (silnik: EMOJI w montuj.py). Pierwsze dopasowanie wygrywa.
+EMOJI_SLOWA = [(r"spad|tani|obniż|obniz|kryzys|bańk|bank", "spadek"), (r"rośn|rosn|wzrost|drożej|drozej|zysk|inwest", "wzrost"),
+               (r"pieniąd|pieniad|kasa|cena|ceny|zł|złot|kredyt|rata|koszt|drog", "pieniadze"), (r"mit|nie\b|błąd|blad|bzdur|fałsz|falsz", "nie"),
+               (r"praw|tak\b|pewn|gwarant", "tak"), (r"przesąd|przesad|myśl|mysl|zastanów|zastanow|pytan|dlaczego", "mysli"),
+               (r"uwag|ostrzeg|ryzyk|pułapk|pulapk|niebezp", "uwaga"), (r"szok|niesamow|wow|zaskocz", "szok"), (r"dom|mieszkan|lokal|nieruchom", "dom"),
+               (r"umow|notariusz|transakc|sprzeda|kupi", "umowa"), (r"deweloper|firm|przedsięb|przedsieb|biznes", "monokl"),
+               (r"szybk|tydzień|tydzien|ekspres", "rakieta"), (r"super|świetn|swietn|ideal|najlep", "iskry")]
+
+
+def emoji(t):
+    t = (t or "").lower()
+    return next((e for wz, e in EMOJI_SLOWA if re.search(wz, t)), None)
+
+
 def ikona(t):
     t = (t or "").lower()
     return next((ik for wz, ik in IKONY if re.search(wz, t)), "check")
@@ -270,8 +284,11 @@ def plan_ekranow(m, uj, slowa):
                 ost = dl["od"]
                 t_ = re.sub(r"[.,!?]", "", dl["slowo"]).lower()
                 slowa_kl.append(t_)
-                elementy.append(el(typ="naklejka", od=z(dl["od"]), do=z(min(slowa[f[-1]]["do"] + 0.3, dl["od"] + 2.4)), tekst=t_, ikona=ikona(t_),
-                                   x=620 if len(elementy) % 2 == 0 else 90, top=400))
+                # bez x/top: silnik sam rozkłada naklejki nad głową (lewo, prawo, środek), co druga z animowanym emoji
+                frazy = tekst_fraz(slowa, f)
+                em = emoji(t_) or (emoji(frazy) if len(elementy) % 2 == 0 else None)
+                elementy.append(el(typ="naklejka", od=z(dl["od"]), do=z(min(slowa[f[-1]]["do"] + 0.3, dl["od"] + 2.4)), tekst=t_,
+                                   **({"emoji": em} if em else {"ikona": ikona(t_)})))
             nazwa, opis, dla = f"Scena {k + 2}", "Naklejki z kluczowymi słowami („" + "”, „".join(slowa_kl[:4]) + "”) w chwili, gdy je mówisz.", "Coś zmienia się na ekranie co 1,5–3 s."
         sceny.append({"nazwa": nazwa, "od": z(a), "do": z(b), "lektor": t, "ekran": opis, "dlaczego": dla, "kadr": "przybliżenie co cięcie", "elementy": elementy})
     # CTA

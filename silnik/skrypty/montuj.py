@@ -385,7 +385,12 @@ def main():
     graf = []
     if potrzebna_maska:
         print("   wycinanie tła (maska osoby)...", kiedy(), flush=True)
-        uruchom([sys.executable, str(SILNIK / "skrypty" / "maska.py"), baza_mov, str(tmp / "maska.mkv")])
+        # Gdy za Tobą stoją tylko krótkie plansze (np. tytuł na start), maskę liczymy wyłącznie w ich oknach czasu:
+        # poza nimi warstwa „za” jest pusta, więc maska nie jest potrzebna. Kilka razy szybciej niż cała rolka.
+        env_m = dict(os.environ)
+        if za and not za_toba and styl_n.get("warstwa") != "za":
+            env_m["MASKA_OKNA"] = ",".join(f"{max(0, e['od'] - 0.15):.3f}-{e['do'] + 0.15:.3f}" for e in za)
+        uruchom([sys.executable, str(SILNIK / "skrypty" / "maska.py"), baza_mov, str(tmp / "maska.mkv")], env=env_m)
         wej3 += ["-i", str(tmp / "maska.mkv")]; nx = 3
         tlo = "0:v"
         for j, w in enumerate(za_toba):  # ujęcie mieszkania zamiast tła za Tobą
