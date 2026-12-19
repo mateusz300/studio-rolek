@@ -1065,7 +1065,7 @@ def aktualizuj():
     st = git("status", "--porcelain", "--untracked-files=no")
     if st and st.stdout.strip():
         git("-c", "user.name=Studio rolek", "-c", "user.email=studio@localhost", "commit", "-qam", "Zmiany ze Studia (lekcje, marka)")
-    r = git("pull", "--rebase", timeout=300)
+    r = git("-c", "user.name=Studio rolek", "-c", "user.email=studio@localhost", "pull", "--rebase", "--autostash", timeout=300)  # rebase lokalnych commitów wymaga tożsamości
     if r is None or r.returncode:
         git("rebase", "--abort")
         raise RuntimeError("Aktualizacja się nie udała, nic nie zmieniłem. " + ((r.stderr or r.stdout).strip()[-300:] if r else "Brak połączenia."))

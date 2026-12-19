@@ -8,7 +8,7 @@ rem Aktualizacja z GitHuba (silnik + studio), gdy Studio jest w repozytorium i j
 where git >nul 2>nul && if exist "..\.git" (
   echo Sprawdzam aktualizacje...
   git -C .. diff --quiet || git -C .. -c user.name="Studio rolek" -c user.email=studio@localhost commit -qam "Zmiany ze Studia (lekcje, marka)"
-  git -C .. pull --rebase --quiet || (git -C .. rebase --abort >nul 2>nul & echo Aktualizacja sie nie udala, uruchamiam obecna wersje.)
+  git -C .. -c user.name="Studio rolek" -c user.email=studio@localhost pull --rebase --autostash --quiet || (git -C .. rebase --abort >nul 2>nul & echo Aktualizacja sie nie udala, uruchamiam obecna wersje.)
 )
 set "FLAGA="
 :start
