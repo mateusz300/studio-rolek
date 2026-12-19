@@ -34,6 +34,8 @@
   @font-face { font-family: "Manrope"; font-weight: 700; font-style: normal; src: url(fonty/manrope-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
   @font-face { font-family: "Manrope"; font-weight: 600; font-style: normal; src: url(fonty/manrope-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
   @font-face { font-family: "Manrope"; font-weight: 600; font-style: normal; src: url(fonty/manrope-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Michroma"; font-weight: 400; font-style: normal; src: url(fonty/michroma-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Michroma"; font-weight: 400; font-style: normal; src: url(fonty/michroma-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
   html, body { margin: 0; background: #000; }
   #o { position: relative; width: 1080px; height: 1920px; overflow: hidden; --akcent: #C8A46A; }
   #o img { position: absolute; inset: 0; width: 1080px; height: 1920px; object-fit: cover; }
@@ -51,6 +53,7 @@
 <script>
 const ZESTAWY = {
   klasyczny: ['"Montserrat"', 800, "uppercase", "-.01em"], mocny: ['"Anton"', 400, "uppercase", "0"], kinowy: ['"Anton"', 400, "uppercase", "0"],
+  prezentacja: ['"Michroma"', 400, "uppercase", ".12em"],
   nowoczesny: ['"Bricolage Grotesque"', 800, "none", "-.02em"], premium: ['"Unbounded"', 800, "uppercase", "-.02em"],
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

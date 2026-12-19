@@ -37,6 +37,12 @@
   @font-face { font-family: "Manrope"; font-weight: 600; font-style: normal; src: url(fonty/manrope-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
   @font-face { font-family: "Manrope"; font-weight: 600; font-style: normal; src: url(fonty/manrope-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
+  @font-face { font-family: "Michroma"; font-weight: 400; font-style: normal; src: url(fonty/michroma-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Michroma"; font-weight: 400; font-style: normal; src: url(fonty/michroma-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Syncopate"; font-weight: 400; font-style: normal; src: url(fonty/syncopate-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Syncopate"; font-weight: 400; font-style: normal; src: url(fonty/syncopate-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Syncopate"; font-weight: 700; font-style: normal; src: url(fonty/syncopate-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Syncopate"; font-weight: 700; font-style: normal; src: url(fonty/syncopate-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
   :root { --akcent: #C8A46A; --ciemny: #1C1C1A; --jasny: #F6F1E9;
     /* zestaw czcionek (podmieniany z marka.json -> "czcionki") */
     --f-nag: "Montserrat"; --w-nag: 800; --tt-nag: none; --ls-nag: -.01em;
@@ -45,6 +51,19 @@
     --f-ak: inherit; --s-ak: normal; --w-ak: inherit; }
   html, body { margin: 0; padding: 0; background: transparent; }
   #scena { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: var(--f-tekst), sans-serif; color: var(--jasny); }
+  /* Styl „Prezentacja”: spokojny luksus, szeroka rozstrzelona czcionka, minimum tekstu */
+  .lux { font-family: "Michroma", "Syncopate", sans-serif; color: #fff; text-transform: uppercase; text-shadow: 0 2px 14px rgba(0,0,0,.45); }
+  .logo_lux { left: 0; right: 0; text-align: center; }
+  .logo_lux b { display: block; white-space: nowrap; font-weight: 400; font-size: 34px; letter-spacing: .3em; padding-left: .3em; }
+  .logo_lux small { display: block; font-size: 14px; letter-spacing: .5em; padding-left: .5em; margin-top: 14px; opacity: .85; }
+  .lok_lux { left: 70px; right: 70px; display: flex; justify-content: space-between; align-items: flex-start; font-size: 36px; letter-spacing: .12em; line-height: 1.35; }
+  .lok_lux .p { text-align: right; }
+  .koniec_lux { left: 0; top: 0; width: 1080px; height: 1920px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .koniec_lux b { white-space: nowrap; font-weight: 400; font-size: 52px; letter-spacing: .3em; padding-left: .3em; }
+  .koniec_lux small { font-size: 18px; letter-spacing: .5em; padding-left: .5em; margin-top: 22px; opacity: .8; }
+  .koniec_lux svg { width: 520px; height: 120px; margin-bottom: 26px; overflow: visible; }
+  .par_lux { left: 0; right: 0; text-align: center; font-size: 30px; letter-spacing: .2em; }
+  .par_lux i { display: block; width: 0; height: 2px; background: currentColor; margin: 18px auto 0; opacity: .8; }
   .el { position: absolute; opacity: 0; will-change: transform, opacity; }
 
   /* Bezpieczna strefa 9:16 (Instagram/TikTok): góra 220 px, dół 480 px, prawa 160 px wolne */
@@ -227,6 +246,38 @@ function rysowanaIkona(kontener) {
 }
 
 const TYPY = {
+  logo_lux(el, M) {  // {"typ":"logo_lux","od":0.2,"do":4.5,"top":1400}: nazwa marki + mały podpis, wyłania się z rozmycia
+    const d = document.createElement("div"); d.className = "el lux logo_lux"; d.style.top = (el.top ?? 1400) + "px";
+    d.innerHTML = `<b>${esc(el.tekst || M.nazwa || "")}</b>${(el.podpis ?? M.podpis) ? `<small>${esc(el.podpis ?? M.podpis)}</small>` : ""}`;
+    const b = d.querySelector("b"); b.style.fontSize = Math.min(34, 900 / (b.textContent.length * 1.25)) + "px";
+    return { d, rysuj(t) { const s = wejscie(el, t, 1.1, 0.8); d.style.opacity = s.widoczny ? s.p : 0;
+      d.style.filter = `blur(${(1 - s.pIn) * 8}px)`; b.style.letterSpacing = (0.42 - 0.12 * s.pIn) + "em"; } };
+  },
+  lokalizacja_lux(el) {  // {"typ":"lokalizacja_lux","lewa":"Mokotów|Warszawa","prawa":"ul. Bergamotki","top":630}
+    const d = document.createElement("div"); d.className = "el lux lok_lux"; d.style.top = (el.top ?? 630) + "px";
+    d.innerHTML = `<div class="l">${esc(el.lewa || "").split("|").join("<br>")}</div><div class="p">${esc(el.prawa || "").split("|").join("<br>")}</div>`;
+    const [l, p] = d.children;
+    return { d, rysuj(t) { const s = wejscie(el, t, 0.9, 0.7); d.style.opacity = s.widoczny ? 1 : 0;
+      const s2 = wejscie(el, t - 0.35, 0.9, 0.7);
+      l.style.opacity = s.p; l.style.transform = `translateX(${(1 - s.pIn) * -24}px)`;
+      p.style.opacity = Math.min(s2.pIn, s.pOut); p.style.transform = `translateX(${(1 - s2.pIn) * 24}px)`; } };
+  },
+  plansza_lux(el, M) {  // {"typ":"plansza_lux","od":"koniec-2.5","do":"koniec","linia":true}: ciemna plansza z logo na koniec
+    const d = document.createElement("div"); d.className = "el lux koniec_lux"; d.style.background = el.tlo || "#141416"; d.style.textShadow = "none";
+    d.innerHTML = (el.linia ? `<svg viewBox="0 0 520 120"><path d="M10 80 C 90 10, 150 110, 220 60 S 330 20, 380 70 S 470 90, 510 40" fill="none" stroke="${esc(el.kolor_linii || "#fff")}" stroke-width="5" stroke-linecap="round"/></svg>` : "")
+      + `<b>${esc(el.tekst || M.nazwa || "")}</b>${(el.podpis ?? M.podpis) ? `<small>${esc(el.podpis ?? M.podpis)}</small>` : ""}`;
+    const sciezka = d.querySelector("path"), L = sciezka ? 900 : 0, tekst = [...d.querySelectorAll("b,small")];
+    const nb = d.querySelector("b"); nb.style.fontSize = Math.min(52, 920 / (nb.textContent.length * 1.18)) + "px";
+    if (sciezka) { sciezka.style.strokeDasharray = L; }
+    return { d, rysuj(t) { const s = wejscie(el, t, 0.7, 0.3); d.style.opacity = s.widoczny ? Math.min(s.pIn, 1) : 0;
+      const s2 = wejscie(el, t - 0.4, 0.9, 0.5); tekst.forEach(x => { x.style.opacity = s2.p; x.style.transform = `translateY(${(1 - s2.pIn) * 14}px)`; });
+      if (sciezka) sciezka.style.strokeDashoffset = L * (1 - easeOut((t - el.od - 0.3) / 1.2)); } };
+  },
+  parametry_lux(el) {  // {"typ":"parametry_lux","tekst":"62 m² · 3 pokoje","top":1400}: jedna linia liczb oferty, cienka kreska pod spodem
+    const d = document.createElement("div"); d.className = "el lux par_lux"; d.style.top = (el.top ?? 1400) + "px";
+    d.innerHTML = `${esc(el.tekst || "")}<i></i>`; const k = d.querySelector("i");
+    return { d, rysuj(t) { const s = wejscie(el, t, 0.8, 0.6); d.style.opacity = s.widoczny ? s.p : 0; k.style.width = (s.pIn * 220) + "px"; } };
+  },
   winieta(el) {
     const d = document.createElement("div");
     d.className = "el winieta " + (el.pozycja || "gora");
@@ -485,6 +536,8 @@ function napisy(lista, styl = {}) {
 
 // Zestawy czcionek do wyboru w marka.json: "czcionki": "klasyczny" | "mocny" | "nowoczesny" | "premium"
 const ZESTAWY = {
+  prezentacja: { "f-nag": '"Michroma"', "w-nag": 400, "tt-nag": "uppercase", "ls-nag": ".14em", "f-tekst": '"Manrope"', "w-tekst": 600,
+                 "f-nap": '"Manrope"', "w-nap": 700 },
   klasyczny: {},
   mocny: { "f-nag": '"Anton"', "w-nag": 400, "tt-nag": "uppercase", "ls-nag": "0", "f-tekst": '"Inter Tight"', "w-tekst": 600,
            "f-nap": '"Anton"', "w-nap": 400, "tt-nap": "uppercase" },

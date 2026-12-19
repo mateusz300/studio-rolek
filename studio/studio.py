@@ -340,6 +340,13 @@ def krok_ciecie(rid):
         usun, powody = P.propozycja_usuniec(slowa, sceny_tekst)
         zapisz_json(f / "ciecie.json", {"usun": sorted(usun), "powody": powody, "auto": sorted(usun)})
         przelicz_ciecie(rid)
+    elif m.get("styl") == "prezentacja":
+        # prezentacja: bez lektora, ujęcia równe w takt muzyki
+        zmien(rid, lambda m: m.update(rytm=rytm_muzyki(rid)))
+        m = meta(rid)
+        uj = czytaj(f / "ujecia.json") or P.ujecia_prezentacji(m, m.get("rytm"))
+        zapisz_json(f / "ujecia.json", uj)
+        zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
     else:
         # spacer: tekst lektora (z oferty albo od Ciebie) + ujęcia po kolei
         if not (f / "lektor_tekst.txt").exists():
@@ -351,6 +358,17 @@ def krok_ciecie(rid):
         uj = czytaj(f / "ujecia.json") or P.ujecia_spaceru(m, slowa)
         zapisz_json(f / "ujecia.json", uj)
         zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, slowa)))
+
+
+def rytm_muzyki(rid):
+    """Tempo i pierwsze uderzenie muzyki (silnik: skrypty/rytm.py). Bez muzyki: None (cięcia co 1,2 s)."""
+    m = meta(rid); f = folder(rid)
+    if not m["pliki"].get("muzyka"):
+        log(rid, "Brak muzyki: tnę równo co ok. 1,2 s. Dodaj muzykę, a cięcia wpadną w jej rytm.")
+        return None
+    uruchom(rid, [PYTHON, SILNIK / "skrypty" / "rytm.py", f / "zrodlo" / m["pliki"]["muzyka"], "--json", f / "rytm.json"], cwd=SILNIK)
+    r = czytaj(f / "rytm.json") or {}
+    return {k: r.get(k) for k in ("bpm", "okres", "pierwsze")}
 
 
 def przelicz_ciecie(rid):
@@ -524,7 +542,8 @@ OBRAZ_DOMYSLNY = {"kontrast": "mocny", "ostrosc": "ostrzej", "tlo": "bez"}
 
 
 def obraz_rolki(m):
-    o = dict(OBRAZ_DOMYSLNY, **(m.get("obraz") or {}))
+    dom = dict(OBRAZ_DOMYSLNY, kontrast="naturalny", ostrosc="zwykla") if m.get("styl") == "prezentacja" else OBRAZ_DOMYSLNY
+    o = dict(dom, **(m.get("obraz") or {}))
     if m.get("rodzaj") == "spacer":  # w spacerze nie ma osoby do odcięcia od tła
         o["tlo"] = "bez"
     return o
@@ -720,6 +739,8 @@ STYLE = [
      "stan": "po teście", "pasuje": "spacer, oferta", "czcionki": "Bricolage Grotesque + Manrope", "akcent": "#C8A46A"},
     {"id": "premium", "nazwa": "Premium", "opis": "Spokojne przejścia, szerokie nagłówki, cena jako licznik.",
      "stan": "szkic", "pasuje": "droższe mieszkania", "czcionki": "Unbounded + Manrope", "akcent": "#C8A46A"},
+    {"id": "prezentacja", "nazwa": "Prezentacja premium", "opis": "Same ujęcia mieszkania w rytm muzyki, bez lektora i napisów. Małe logo na starcie, lokalizacja w rogach, grafitowa plansza z logo na końcu. Naturalne, jasne kolory. Wzór: 4 rolki premium od Ciebie (19.12).",
+     "stan": "po teście", "pasuje": "spacer, droższe mieszkania", "czcionki": "Michroma + Manrope", "akcent": "#FFFFFF"},
     {"id": "klasyczny", "nazwa": "Klasyczny", "opis": "Pierwszy styl silnika: Montserrat, winiety, etykiety pomieszczeń.",
      "stan": "sprawdzony", "pasuje": "spacer", "czcionki": "Montserrat + Inter", "akcent": "#C8A46A"},
     {"id": "mocny", "nazwa": "Mocny", "opis": "Wielkie litery Anton w nagłówkach i napisach, dużo kontrastu.",
@@ -1073,6 +1094,12 @@ def akcja(rid, d):
             except Exception as e:
                 log(rid, f"Okładki się nie udały: {e}")
         threading.Thread(target=praca, daemon=True).start()
+    elif a == "tempo_ciec":  # prezentacja: szybkie / spokojne / wolne cięcia, przelicza ujęcia w takt
+        zmien(rid, lambda m: m.update(tempo_ciec=d["tempo"]))
+        m = meta(rid)
+        uj = P.ujecia_prezentacji(m, m.get("rytm"))
+        zapisz_json(folder(rid) / "ujecia.json", uj)
+        zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
     elif a == "wybierz_okladke":
         wybierz_okladke(rid, d["nr"])
     elif a == "zapisz_ustawienia":

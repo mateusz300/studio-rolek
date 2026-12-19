@@ -86,3 +86,10 @@ Pole `"obraz"` w rolka.json (SR ustawia je na etapie podglądu):
 - wygląd kadru jak w renderze (pole `kolor` i `obraz`), czcionka tytułu z `marka.czcionki`,
 - wynik: `okladka_N.jpg` (1080×1920), `profil_N.jpg` (podgląd siatki), `okladki.json`. Szablon: `szablony/okladka.html`, render `skrypty/okladka.mjs`.
 SR robi okładki sam po renderze (etap „Gotowa rolka”): wybór, zmiana tytułu, własne sekundy kadrów.
+
+## Styl „Prezentacja” (spacer premium, bez lektora)
+
+Wzór: 4 rolki premium od Mateusza (19.12.2026). Same ujęcia mieszkania, cięcia równo w rytm muzyki, minimum tekstu.
+- `skrypty/rytm.py muzyka.mp3 --json rytm.json`: tempo i pierwsze uderzenie (bez dodatkowych bibliotek). SR ustawia `dzwiek.muzyka_od` na pierwsze uderzenie, a ujęcia mają długość całkowitej liczby uderzeń (`plan.ujecia_prezentacji`, tempo szybkie/spokojne/wolne).
+- Plansze: `logo_lux` (nazwa marki + `marka.podpis`, wyłania się z rozmycia), `lokalizacja_lux` (`lewa`/`prawa`, `|` = nowa linia), `parametry_lux` (jedna linia liczb, tylko z oferty), `plansza_lux` (grafitowa plansza z logo, `linia: true` = rysowana linia).
+- Czcionka Michroma (OFL, szablony/fonty), kolory naturalne (kontrast 1.0, podniesione cienie), przejścia `ciecie`.

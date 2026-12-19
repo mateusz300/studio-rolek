@@ -140,6 +140,73 @@ def ujecia_spaceru(m, slowa):
     return out
 
 
+# ------------------------------------------------------------------ styl „Prezentacja” (spacer bez lektora, cięcia w rytm muzyki)
+TEMPO_CIEC = {"szybkie": 0.6, "spokojne": 1.2, "wolne": 1.6}  # docelowa długość ujęcia w sekundach (dociągana do uderzeń)
+FPS = 30
+
+
+def ujecia_prezentacji(m, rytm=None):
+    """Równe ujęcia w takt muzyki: każde trwa tyle samo uderzeń, cięcie wypada na uderzeniu.
+    Gdy ujęć jest mało, każde dostaje więcej uderzeń (rolka ma ok. 20–35 s)."""
+    uj = m["pliki"]["ujecia"]
+    okres = (rytm or {}).get("okres") or 0.6
+    cel = TEMPO_CIEC.get(m.get("tempo_ciec") or "spokojne", 1.2)
+    k = max(1, round(cel / okres))
+    while len(uj) * k * okres < 18 and k * okres < 4:
+        k += 1
+    out, bity = [], 0
+    for i, u in enumerate(uj):
+        dl = (u.get("info") or {}).get("czas") or 6
+        kk = k
+        while kk > 1 and 0.5 + kk * okres > dl - 0.1:  # krótkie ujęcie: mniej uderzeń
+            kk -= 1
+        # granice w klatkach liczone od początku rolki, żeby błędy zaokrągleń się nie sumowały
+        a, b = round(bity * okres * FPS), round((bity + kk) * okres * FPS)
+        d = (b - a) / FPS + (1 / FPS if i < len(uj) - 1 else 0)  # cięcie „zjada” 1 klatkę w silniku
+        od = 0.5 if dl > d + 0.7 else 0
+        e = {"plik": "zrodlo/" + u["plik"], "od": round(od, 3), "do": round(min(dl - 0.05, od + d), 3), "nazwa": u.get("nazwa", "")}
+        if i:
+            e["przejscie"] = "ciecie"
+        out.append(e); bity += kk
+    if out:
+        out[-1]["stopklatka"] = 2.6  # pod ciemną planszę z logo
+    return out
+
+
+def plan_prezentacji(m, uj):
+    o = m.get("oferta", {}) or {}
+    nid = [0]
+
+    def el(**e):
+        nid[0] += 1
+        e["_id"] = f"e{nid[0]}"
+        return e
+    n = len(uj)
+    lok = (o.get("lokalizacja") or "").strip()
+    start = [el(typ="logo_lux", od=0.3, do="u4" if n > 3 else 4.5, top=1400)]
+    if lok:
+        czesci = [x.strip() for x in lok.split(",") if x.strip()]  # „Mokotów, ul. Puławska”: dzielnica po lewej, ulica po prawej
+        ulice = [x for x in czesci if re.match(r"(ul|al|pl|os)\.?\s", x, re.I)]
+        reszta = [x for x in czesci if x not in ulice]
+        start.append(el(typ="lokalizacja_lux", od=0.5, do="u6" if n > 5 else 6.5, top=630,
+                        lewa="|".join(reszta or czesci[:1]), prawa="|".join(ulice if reszta else [])))
+    sceny = [{"nazwa": "Otwarcie", "od": 0, "do": "u4" if n > 3 else 4.5, "lektor": "", "ekran": "Najładniejsze ujęcie od pierwszej klatki, logo wyłania się na dole"
+              + (", lokalizacja w rogach." if lok else "."), "dlaczego": "Bez planszy tytułowej: to kadr ma zatrzymać kciuk.", "kadr": uj[0].get("nazwa") or "ujęcie 1", "elementy": start}]
+    liczby = " · ".join(x for x in [m2(o.get("metraz")), (f"{o['pokoje']} pok." if o.get("pokoje") else ""), (cena_tekst(o["cena"]) if o.get("cena") else "")] if x)
+    srodek = max(2, n // 2)
+    if liczby and n > 4:
+        sceny.append({"nazwa": "Liczby oferty", "od": f"u{srodek}", "do": f"u{srodek + 2}", "lektor": "", "ekran": f"Jedna linia: {liczby}.",
+                      "dlaczego": "Minimum tekstu, dane tylko z formularza oferty.", "kadr": f"ujęcie {srodek}",
+                      "elementy": [el(typ="parametry_lux", od=f"u{srodek}+0.2", do=f"u{srodek + 2}-0.1", tekst=liczby, top=1400)]})
+    sceny.append({"nazwa": "Spacer", "od": "u4" if n > 3 else 4.5, "do": "koniec-2.6", "lektor": "", "ekran": "Ujęcia równo w rytm muzyki: szerokie przeplatane detalami, bez efektów.",
+                  "dlaczego": "Spokojny rytm i światło sprzedają klimat mieszkania.", "kadr": "kolejne ujęcia", "elementy": []})
+    sceny.append({"nazwa": "Plansza z logo", "od": "koniec-2.6", "do": "koniec", "lektor": "", "ekran": "Grafitowa plansza, rysowana linia i logo.",
+                  "dlaczego": "Spokojne zakończenie zamiast wezwania do działania.", "kadr": "plansza",
+                  "elementy": [el(typ="plansza_lux", od="koniec-2.5", do="koniec", linia=True)]})
+    return {"pomysl": "Prezentacja premium: same ujęcia mieszkania w rytm muzyki, bez lektora i bez napisów. Logo na starcie, lokalizacja, ciemna plansza na końcu.",
+            "sceny": sceny, "globalne": [], "wersja": 1}
+
+
 def statystyki_spaceru(uj, slowa):
     return {"ujec": len(uj), "po": round(sum(u["do"] - u["od"] for u in uj), 1), "lektor": round(slowa[-1]["do"], 1) if slowa else None}
 
@@ -215,7 +282,7 @@ def linie_napisu(t, max_znakow=12, max_linii=3):
 def plan_ekranow(m, uj, slowa):
     """Plan ekranów ze sceną na każdą część rolki. Każda scena ma tekst, opis ekranu, powód i elementy dla silnika."""
     if m["rodzaj"] == "spacer":
-        return plan_spaceru(m, uj, slowa)
+        return plan_prezentacji(m, uj) if m.get("styl") == "prezentacja" else plan_spaceru(m, uj, slowa)
     o = m.get("oferta", {}) or {}
     styl = m.get("styl", "kinowy")
     kept = []  # indeksy słów, które zostały po cięciu
@@ -419,6 +486,13 @@ def rolka_json(m, uj, plan, ma_slowa, ma_lektor):
             R["styl_napisow"]["top"] = max(220, min(1440, R["styl_napisow"]["top"]))
     if m["pliki"].get("muzyka"):
         R["dzwiek"].update(muzyka="zrodlo/" + m["pliki"]["muzyka"], glosnosc_muzyki=0.12 if m["rodzaj"] != "spacer" else 0.35)
+    if styl == "prezentacja" and m["rodzaj"] == "spacer":  # sama muzyka, cięcia w takt, naturalne jasne kolory
+        R["dzwiek"] = {"glosnosc_ujec": 0, "efekty": False}
+        if m["pliki"].get("muzyka"):
+            R["dzwiek"].update(muzyka="zrodlo/" + m["pliki"]["muzyka"], glosnosc_muzyki=1.0, muzyka_od=(m.get("rytm") or {}).get("pierwsze", 0))
+        R.pop("napisy", None); R.pop("styl_napisow", None)
+        R["kolor"] = {"kontrast": 1.0, "nasycenie": 1.03,
+                      "dodatkowe": "curves=all='0/0.025 0.25/0.262 0.75/0.758 1/0.985',colorbalance=rm=0.012:bm=-0.012"}
     return R
 
 

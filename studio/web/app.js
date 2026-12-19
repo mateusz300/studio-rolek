@@ -269,7 +269,7 @@ function kartaDecyzji(e) {
   let liczby = [], przycisk = "Akceptuję", po = "";
   if (e === "ciecie") {
     const t = s.statystyki || {};
-    liczby = m.rodzaj === "spacer" ? [["Ujęcia", t.ujec], ["Długość", czas(t.po)], ["Lektor", t.lektor ? czas(t.lektor) : "brak"]]
+    liczby = m.rodzaj === "spacer" ? [["Ujęcia", t.ujec], ["Długość", czas(t.po)], m.styl === "prezentacja" ? ["Rytm muzyki", m.rytm ? `${Math.round(m.rytm.bpm)} BPM` : "brak muzyki"] : ["Lektor", t.lektor ? czas(t.lektor) : "brak"]]
       : [["Nagranie", czas(t.przed)], ["Po cięciu", czas(t.po)], ["Wycięte pomyłki i duble", t.pomylki], ["Wypełniacze („yyy”)", t.wypelniacze], ["Cięcia w ciszy", t.pauzy]];
     przycisk = "Akceptuję cięcie"; po = "Po akceptacji automat ułoży sceny i plan ekranów. Zatrzyma się przy planie.";
   } else if (e === "plan") {
@@ -450,13 +450,7 @@ function panelCieciaSpaceru(l) {
   const m = R, d = m.dane;
   let uj = JSON.parse(JSON.stringify(d.ujecia || []));
   const PRZ = ["ciecie", "przenikanie", "karta", "karta_prawo", "whip", "kurtyna", "zoom", "kolo"];
-  const rys = () => {
-    l.innerHTML = `<div class="karta panel"><b style="font-size:16px">Tekst lektora</b>
-    <p class="maly-tekst">Szkic z danych oferty. Popraw go, przeczytaj i nagraj telefonem (wystarczy dyktafon). Potem wgraj plik lektora w etapie Nagranie albo tutaj.</p>
-    <textarea id="lt" rows="6" class="pole" style="border:1px solid var(--linia2);border-radius:10px;padding:10px;font-size:15px;line-height:1.6">${esc(d.lektor_tekst || "")}</textarea>
-    <div class="wiersz"><button class="btn maly" id="zlt">Zapisz tekst</button><span class="maly-tekst">${(d.lektor_tekst || "").split(/\s+/).filter(Boolean).length} słów (cel: 60–90 na 30 s)</span>
-    <div class="upload" data-up="lektor" style="flex:1;padding:10px">${m.pliki.lektor ? "✓ Lektor: " + esc(m.pliki.lektor) + " (podmień)" : "<b>Wgraj nagranie lektora</b>"}</div></div><div id="postep"></div></div>
-    <div class="karta panel"><b style="font-size:16px">Ujęcia w kolejności</b><p class="maly-tekst">Od–do to fragment pliku w sekundach. Nazwa (np. Salon) pojawi się jako etykieta.</p>
+  const ujeciaHTML = () => `<div class="karta panel"><b style="font-size:16px">Ujęcia w kolejności</b><p class="maly-tekst">Od–do to fragment pliku w sekundach. Nazwa (np. Salon) pojawi się jako etykieta.</p>
     ${uj.map((u, i) => `<div class="element"><div class="wiersz"><video src="/pliki/${m.id}/zrodlo/${esc((m.pliki.ujecia[i] || {}).podglad || "")}#t=${u.od}" muted preload="metadata" style="width:54px;height:96px;object-fit:cover;border-radius:6px;background:#2E2C28"></video>
       <b>${i + 1}.</b>
       <label class="pole" style="flex:1 1 120px">Nazwa<input data-i="${i}" data-k="nazwa" value="${esc(u.nazwa || "")}" placeholder="np. Salon"></label>
@@ -465,6 +459,17 @@ function panelCieciaSpaceru(l) {
       ${i ? `<label class="pole" style="flex:0 1 130px">Przejście<select data-i="${i}" data-k="przejscie">${PRZ.map(p => `<option ${p === u.przejscie ? "selected" : ""}>${p}</option>`).join("")}</select></label>` : ""}
       <button class="btn maly" data-gora="${i}" aria-label="Wyżej" ${i ? "" : "disabled"}>↑</button></div></div>`).join("")}
     <button class="btn maly" id="zuj">Zapisz ujęcia</button></div>`;
+  const rys = () => {
+    const tempo = m.tempo_ciec || "spokojne";
+    l.innerHTML = m.styl === "prezentacja" ? `<div class="karta panel"><b style="font-size:16px">Rytm cięć</b>
+    <p class="maly-tekst">${m.rytm ? `Muzyka: ${Math.round(m.rytm.bpm)} BPM, uderzenie co ${m.rytm.okres.toFixed(2).replace(".", ",")} s. Każde ujęcie trwa tyle samo uderzeń, a cięcie wypada na uderzeniu.` : "Brak muzyki: tnę równo co ok. 1,2 s. Wgraj muzykę w etapie Nagranie, a cięcia wpadną w jej rytm."} Bez lektora i napisów.</p>
+    <div class="pigulki">${[["szybkie", "Szybkie (ok. 0,6 s)"], ["spokojne", "Spokojne (ok. 1,2 s)"], ["wolne", "Wolne (ok. 1,6 s)"]].map(([k, n]) => `<button type="button" data-tempo="${k}" class="${tempo === k ? "akt" : ""}">${n}</button>`).join("")}</div>
+    <p class="maly-tekst">Kolejność jak we wzorach: najładniejsze ujęcie na start, salon i kuchnia, detale co 2–3 ujęcia, sypialnia, łazienka, balkon, a na koniec dron albo widok.</p></div>` + ujeciaHTML() : `<div class="karta panel"><b style="font-size:16px">Tekst lektora</b>
+    <p class="maly-tekst">Szkic z danych oferty. Popraw go, przeczytaj i nagraj telefonem (wystarczy dyktafon). Potem wgraj plik lektora w etapie Nagranie albo tutaj.</p>
+    <textarea id="lt" rows="6" class="pole" style="border:1px solid var(--linia2);border-radius:10px;padding:10px;font-size:15px;line-height:1.6">${esc(d.lektor_tekst || "")}</textarea>
+    <div class="wiersz"><button class="btn maly" id="zlt">Zapisz tekst</button><span class="maly-tekst">${(d.lektor_tekst || "").split(/\s+/).filter(Boolean).length} słów (cel: 60–90 na 30 s)</span>
+    <div class="upload" data-up="lektor" style="flex:1;padding:10px">${m.pliki.lektor ? "✓ Lektor: " + esc(m.pliki.lektor) + " (podmień)" : "<b>Wgraj nagranie lektora</b>"}</div></div><div id="postep"></div></div>
+    ${ujeciaHTML()}`;
   };
   rys();
   l.oninput = e => { const t = e.target; if (t.dataset.k) uj[+t.dataset.i][t.dataset.k] = t.type === "number" ? +t.value : t.value; };
@@ -472,7 +477,8 @@ function panelCieciaSpaceru(l) {
     const t = e.target;
     if (t.id === "zlt") { R = await akcja(m.id, { akcja: "zapisz_lektor_tekst", tekst: $("#lt").value }); toast("Tekst zapisany."); }
     if (t.id === "zuj") { R = await akcja(m.id, { akcja: "zapisz_ujecia", ujecia: uj }); toast("Ujęcia zapisane."); }
-    if (t.dataset.gora) { const i = +t.dataset.gora; [uj[i - 1], uj[i]] = [uj[i], uj[i - 1]]; delete uj[0].przejscie; uj[i].przejscie ??= "karta"; rys(); }
+    if (t.dataset.gora) { const i = +t.dataset.gora; [uj[i - 1], uj[i]] = [uj[i], uj[i - 1]]; delete uj[0].przejscie; uj[i].przejscie ??= m.styl === "prezentacja" ? "ciecie" : "karta"; rys(); }
+    if (t.dataset.tempo) { R = await akcja(m.id, { akcja: "tempo_ciec", tempo: t.dataset.tempo }); toast("Ujęcia przeliczone w nowym tempie."); return panelCieciaSpaceru(l); }
     const u = t.closest("[data-up]");
     if (u) { const w = document.createElement("input"); w.type = "file"; w.accept = "audio/*,video/*"; w.onchange = async () => { await wgraj(m.id, "lektor", w.files[0], $("#postep")); await akcja(m.id, { akcja: "wroc", etap: "ciecie" }); R = await api(`/api/rolki/${m.id}`); rysujRolke(); }; w.click(); }
   };
@@ -640,7 +646,7 @@ async function widokMarka() {
   const [mk, lk] = await Promise.all([api("/api/marka"), api("/api/lekcje")]);
   const p = (k, l) => `<label class="pole">${l}<input data-k="${k}" value="${esc(mk[k] || "")}"></label>`;
   app.innerHTML = `<h1>Marka</h1><p class="opis">Wspólne dla wszystkich rolek. Zapisuje się w silniku (marka/marka.json).</p>
-  <div class="dwie"><div class="lewa"><section class="karta sek"><div class="wiersz">${p("nazwa", "Nazwa w rogu rolki")}</div>
+  <div class="dwie"><div class="lewa"><section class="karta sek"><div class="wiersz">${p("nazwa", "Nazwa w rogu rolki")}${p("podpis", "Mały podpis pod logo (styl Prezentacja), np. NIERUCHOMOŚCI PREMIUM")}</div>
   <div class="wiersz">${["kolor_akcent", "kolor_ciemny", "kolor_jasny"].map(k => `<label class="pole">${{ kolor_akcent: "Kolor akcentu", kolor_ciemny: "Ciemny", kolor_jasny: "Jasny" }[k]}<input type="color" data-k="${k}" value="${esc(mk[k] || "#C8A46A")}" style="height:42px;padding:2px"></label>`).join("")}</div>
   <div class="wiersz">${p("logo", "Plik logo w folderze marka/ (PNG albo SVG)")}</div><button class="btn glowny" id="zm">Zapisz markę</button></section>
   <section class="karta sek"><h2>Lekcje z poprawek</h2><p class="maly-tekst">Zasady, które silnik stosuje w każdej rolce. Dopisują się, gdy zaznaczysz „zapisz jako lekcję”.</p><pre style="white-space:pre-wrap;font:13px/1.6 Inter,sans-serif;margin:0">${esc(lk.tekst)}</pre></section></div></div>`;
