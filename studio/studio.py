@@ -1029,9 +1029,10 @@ def aktualizuj():
         git("rebase", "--abort")
         raise RuntimeError("Aktualizacja się nie udała, nic nie zmieniłem. " + ((r.stderr or r.stdout).strip()[-300:] if r else "Brak połączenia."))
     po = wersja().get("commit")
-    if po != przed:  # Studio wyłącza się z kodem 3, a uruchom_studio.bat startuje je od nowa z nowym kodem
+    # porównujemy też z wersją, z którą SR wystartował: kod mógł zostać pobrany wcześniej (np. ręcznie), a SR dalej ma stary w pamięci
+    if po != przed or (START_COMMIT and po != START_COMMIT):  # Studio wyłącza się z kodem 3, a uruchom_studio.bat startuje je od nowa z nowym kodem
         threading.Timer(1.0, lambda: os._exit(3)).start()
-    return {"zmieniono": po != przed, "wersja": wersja()["wersja"], "wyjscie": r.stdout.strip()[-500:]}
+    return {"zmieniono": po != przed or bool(START_COMMIT and po != START_COMMIT), "wersja": wersja()["wersja"], "wyjscie": r.stdout.strip()[-500:]}
 
 
 def bezpiecznie(baza, rel):
@@ -1248,7 +1249,15 @@ def koszty():
     return out
 
 
+START_COMMIT = None
+
+
 def main():
+    global START_COMMIT
+    try:
+        START_COMMIT = wersja().get("commit")
+    except Exception:
+        pass
     port = int(K["port"])
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     url = f"http://127.0.0.1:{port}/"
