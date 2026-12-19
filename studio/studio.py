@@ -748,6 +748,34 @@ def poprawka(rid, etap, uwaga):
                 c["powody"].setdefault(str(i), "Claude")
             zapisz_json(f / "ciecie.json", c)
             przelicz_ciecie(rid)
+        elif etap == "ciecie" and m.get("styl") == "prezentacja":
+            # Prezentacja: uwaga słowami o selekcji ujęć („17 do wyrzucenia”, „przywróć 4”, „szybsze tempo”)
+            wyb = czytaj(f / "selekcja" / "wybor.json") or {"wybrane": [], "odrzucone": []}
+            kafle = "\n".join(f"{k['nr']}. {k.get('nazwa') or ''} {k.get('opis') or ''} ({'w rolce' if i == 0 else 'odrzucone: ' + str(k.get('powod', ''))})"
+                              for i, lista in enumerate((wyb["wybrane"], wyb["odrzucone"])) for k in lista)
+            pr = (f"Montujesz rolkę z prezentacją mieszkania. Klipy (numer jak na kafelkach w aplikacji):\n{kafle}\n\n"
+                  f"Uwaga użytkownika: {uwaga}\n\nZwróć wyłącznie JSON: {{\"wyrzucone\": [numery do usunięcia z rolki], "
+                  f"\"przywrocone\": [numery odrzuconych do przywrócenia], \"tempo\": null albo \"szybkie\"|\"spokojne\"|\"wolne\"}}. "
+                  f"Numery to numery klipów z listy, nie pozycje w rolce.")
+            nowe = wyciagnij_json(zapytaj_claude(rid, pr, m["model"], m.get("firma", "claude"), m.get("effort")))
+            wy = [int(x) for x in nowe.get("wyrzucone") or []]; pz = [int(x) for x in nowe.get("przywrocone") or []]
+            tp = nowe.get("tempo") if nowe.get("tempo") in TEMPA_CIEC else None
+            if not (wy or pz or tp):
+                raise ValueError("Nie rozpoznałem, które ujęcia zmienić. Napisz numer z kafelka, np. „wyrzuć 17” albo „przywróć 4”.")
+
+            def fn(m):
+                r = m.setdefault("selekcja_reczna", {"wymuszone": [], "wyrzucone": []})
+                for nr, gdzie in [(n, "wyrzucone") for n in wy] + [(n, "wymuszone") for n in pz]:
+                    for k_ in ("wymuszone", "wyrzucone"):
+                        if nr in r[k_]: r[k_].remove(nr)
+                    r[gdzie].append(nr)
+                if tp: m["tempo_ciec"] = tp
+            zmien(rid, fn)
+            przelicz_prezentacje(rid)
+            log(rid, "Poprawka: " + ", ".join(x for x in [("wyrzucone " + ", ".join(map(str, wy))) if wy else "", ("przywrócone " + ", ".join(map(str, pz))) if pz else "",
+                                                          ("tempo " + tp) if tp else ""] if x) + ".")
+        elif etap == "ciecie":
+            raise ValueError("Poprawki słowami na tym etapie jeszcze nie działają w tym rodzaju rolki. Zmień ujęcia ręcznie poniżej.")
         elif etap in ("plan", "podglad", "gotowy"):
             plan = czytaj(f / "plan.json")
             lekcje = (SILNIK / "lekcje.md").read_text(encoding="utf-8") if SILNIK and (SILNIK / "lekcje.md").exists() else ""
@@ -787,6 +815,19 @@ def poprawka(rid, etap, uwaga):
     except Exception as ex:
         log(rid, "BŁĄD poprawki: " + str(ex))
         ustaw_etap(rid, etap, "do_decyzji", blad_poprawki=str(ex))
+
+
+TEMPA_CIEC = ("szybkie", "spokojne", "wolne")
+
+
+def przelicz_prezentacje(rid):
+    """Selekcja (bez ponownego opisu AI) i ujęcia w takt od nowa, po kolei dla jednej rolki."""
+    with ZAMEK_UJEC.setdefault(rid, threading.Lock()):  # kilka kliknięć naraz: przeliczamy po kolei, nie równolegle
+        m = uzupelnij_fps(rid)
+        wybor = selekcja_ujec(rid, tylko_kolejnosc=True) if (folder(rid) / "selekcja" / "selekcja.json").exists() else None
+        uj = P.ujecia_prezentacji(m, m.get("rytm"), wybor)
+        zapisz_json(folder(rid) / "ujecia.json", uj)
+        zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
 
 
 def zapisz_lekcje(uwaga):
@@ -1192,12 +1233,7 @@ def akcja(rid, d):
                     if nr in r[k]: r[k].remove(nr)
                 r["wymuszone" if d["co"] == "przywroc" else "wyrzucone"].append(nr)
             zmien(rid, fn)
-        with ZAMEK_UJEC.setdefault(rid, threading.Lock()):  # kilka kliknięć naraz: przeliczamy po kolei, nie równolegle
-            m = uzupelnij_fps(rid)
-            wybor = selekcja_ujec(rid, tylko_kolejnosc=True) if (folder(rid) / "selekcja" / "selekcja.json").exists() else None
-            uj = P.ujecia_prezentacji(m, m.get("rytm"), wybor)
-            zapisz_json(folder(rid) / "ujecia.json", uj)
-            zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
+        przelicz_prezentacje(rid)
     elif a == "wybierz_okladke":
         wybierz_okladke(rid, d["nr"])
     elif a == "zapisz_ustawienia":
