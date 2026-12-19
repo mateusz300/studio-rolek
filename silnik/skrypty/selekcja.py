@@ -43,13 +43,35 @@ def drgania(k30):
         if M is not None:
             v[i] = (M[0, 2], M[1, 2], np.degrees(np.arctan2(M[1, 0], M[0, 0])) * 100)
     if n < 8 or np.isnan(v).all():
-        return np.zeros(n)
+        return np.zeros(n), np.zeros((n, 3))
     pad = np.pad(v, ((3, 3), (0, 0)), mode="edge")
     gladki = np.stack([np.nanmedian(pad[i:i + 7], axis=0) if not np.isnan(pad[i:i + 7]).all() else np.zeros(3) for i in range(n)])
     hf = np.abs(v - gladki)
     wynik = hf[:, 2] + 10 * np.hypot(hf[:, 0], hf[:, 1])
     sr = np.nanmedian(wynik)
-    return np.where(np.isnan(wynik), sr if np.isfinite(sr) else 0.0, wynik)
+    # ruch wolny (mediana 15 klatek): do wykrycia kołysania horyzontu, hamowania i zawracania kamery
+    pad15 = np.pad(v, ((7, 7), (0, 0)), mode="edge")
+    wolny = np.stack([np.nanmedian(pad15[i:i + 15], axis=0) if not np.isnan(pad15[i:i + 15]).all() else np.zeros(3) for i in range(n)])
+    return np.where(np.isnan(wynik), sr if np.isfinite(sr) else 0.0, wynik), np.nan_to_num(wolny)
+
+
+def kara_ruchu(w):
+    """Kara za wolne wady ruchu w oknie (w: ruch wolny [dx, dy, obrót cdeg] na klatkę 30 kl./s):
+    kołysanie/obrót horyzontu powyżej ok. 1,2°/s, zawrócenie kamery albo hamowanie do zatrzymania w trakcie ujęcia."""
+    if len(w) < 6:
+        return 0.0
+    k = 0.1 * max(0.0, float(np.mean(np.abs(w[:, 2]))) - 4)
+    xy = w[:, :2]; spd = np.hypot(xy[:, 0], xy[:, 1])
+    if spd.max() > 0.4:
+        szyb = spd > 0.5 * spd.max()
+        u = xy[szyb].mean(0); u = u / (np.hypot(*u) or 1)
+        proj = xy @ u
+        tr = len(w) // 3
+        if proj.min() < -max(0.12, 0.1 * spd.max()):
+            k += 0.5  # kamera zawraca
+        elif spd[-tr:].mean() < 0.3 * spd.max() and spd[:2 * tr].mean() > 0.5 * spd.max():
+            k += 0.3  # kamera hamuje i staje w trakcie ujęcia
+    return k
 
 
 def ostrosc(f):
@@ -76,7 +98,7 @@ def ocen_klip(plik, okno):
     n = len(k)
     if n < 3:
         return None
-    drg30 = drgania(k30)
+    drg30, wolny30 = drgania(k30)
     ostr = np.array([ostrosc(f) for f in k])
     jasn = k.reshape(n, -1).mean(1) / 255
     przep = np.array([((f > 250).mean() + (f < 6).mean()) for f in k])
@@ -98,12 +120,13 @@ def ocen_klip(plik, okno):
             pr = float(np.mean(predk[s]))
             sw = float(np.mean(jasn[s])); pz = float(np.mean(przep[s]))
             d30 = drg30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A)]
+            kr = kara_ruchu(wolny30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A)])
             dr, dr_max = (float(np.mean(d30)), float(np.percentile(d30, 98))) if len(d30) else (0.0, 0.0)
             wynik = {"a": a, "L": L, "ostrosc": o_, "szarpanie": st, "predkosc": pr, "jasnosc": sw, "przepalenia": pz,
-                     "szarp_max": float(np.max(szarp[s][1:])) if L > 1 else 0.0, "drgania": dr, "drgania_max": dr_max}
+                     "szarp_max": float(np.max(szarp[s][1:])) if L > 1 else 0.0, "drgania": dr, "drgania_max": dr_max, "kara_ruchu": kr}
             # ocena okna (porównujemy okna w obrębie klipu; skala ostrości jest względna)
             wynik["_s"] = np.log1p(o_) - 0.35 * st - 0.04 * max(0, pr - 6) - 3 * pz - 2 * abs(sw - 0.5) ** 2 + (0.15 if a >= FPS_A * 0.4 else 0) \
-                - 0.15 * dr - 0.05 * max(0, dr_max - 8) - (1.0 if dr > 3.8 or dr_max > 15 else 0)  # drgania ręki: spokojny fragment
+                - kr - 0.15 * dr - 0.05 * max(0, dr_max - 8) - (1.0 if dr > 3.8 or dr_max > 15 else 0)  # drgania ręki: spokojny fragment
             if najl is None or wynik["_s"] > najl["_s"]:
                 najl = wynik
         return najl
@@ -125,7 +148,7 @@ def ocen_klip(plik, okno):
     a0 = najl["a"]
     podpis = [cv2.resize(k[min(n - 1, a0 + j)], (12, 21), interpolation=cv2.INTER_AREA).flatten().tolist() for j in (0, L // 2, L - 1)]
     return {"podpis": podpis, "od": round(od, 2), "do": round(od + L / FPS_A, 2), "dlugosc": round(n / FPS_A, 2),
-            "drgania": round(najl["drgania"], 2), "drgania_max": round(najl["drgania_max"], 1),
+            "drgania": round(najl["drgania"], 2), "kara_ruchu": round(najl["kara_ruchu"], 2), "drgania_max": round(najl["drgania_max"], 1),
             "ostrosc": round(najl["ostrosc"], 1), "szarpanie": round(najl["szarpanie"], 2), "predkosc": round(najl["predkosc"], 2),
             "jasnosc": round(najl["jasnosc"], 3), "przepalenia": round(najl["przepalenia"], 3)}
 
@@ -187,7 +210,7 @@ def main():
     from concurrent.futures import ThreadPoolExecutor  # 3 klipy naraz: ffmpeg i OpenCV pracują poza GIL
 
     def jeden(p):
-        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v5"
+        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v6"
         return klucz, (pamiec.get(klucz) or ocen_klip(p, okno))
     with ThreadPoolExecutor(3) as ex:
         for i, (p, (klucz, w)) in enumerate(zip(pliki, ex.map(jeden, pliki)), 1):
