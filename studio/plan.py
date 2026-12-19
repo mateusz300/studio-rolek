@@ -229,6 +229,7 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=16):
         elif "od" not in k: powod = "za krótki klip"
         elif k["nr"] in wymus: powod = None
         elif k.get("_powtorka_z"): powod = f"prawie to samo co ujęcie {k['_powtorka_z']}"
+        elif (k.get("drgania") or 0) > 4 or (k.get("drgania_max") or 0) > 8: powod = "kamera drga (nawet w najspokojniejszym fragmencie)"
         elif (k.get("ocena_tech") or 50) < 30: powod = ", ".join(k.get("uwagi") or ["słaba jakość"])
         elif (k.get("ladnosc") or 6) <= 3 or (k.get("pomieszczenie") == "inne" and (k.get("ladnosc") or 6) <= 4): powod = "słabe ujęcie (ocena AI)"
         elif k.get("typ") == "detal" and (k.get("ocena_tech") or 50) < 45: powod = "detal: " + ", ".join(k.get("uwagi") or ["słaba jakość"])

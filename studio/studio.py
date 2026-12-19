@@ -394,8 +394,8 @@ def selekcja_ujec(rid, tylko_kolejnosc=False):
     if not uj:
         return None
     stara = czytaj(kat / "selekcja.json") if (kat / "selekcja.json").exists() else None
-    if tylko_kolejnosc and stara and not any(k.get("podpis") for k in stara["klipy"]):
-        # selekcja sprzed wykrywania powtórek: dolicz podpisy kadrów, opis AI zostaje
+    if tylko_kolejnosc and stara and not any(k.get("podpis") and "drgania" in k for k in stara["klipy"]):
+        # selekcja ze starszej wersji (bez podpisów kadrów albo bez pomiaru drgań): przelicz ocenę techniczną, opis AI zostaje
         pliki = [f / "zrodlo" / (u.get("podglad") if u.get("podglad") and (f / "zrodlo" / u["podglad"]).exists() else u["plik"]) for u in uj]
         log(rid, "Selekcja: szukam prawie identycznych ujęć...")
         uruchom(rid, [PYTHON, SILNIK / "skrypty" / "selekcja.py", kat, *pliki, "--okno", "2.0"], cwd=SILNIK)

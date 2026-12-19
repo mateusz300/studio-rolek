@@ -11,13 +11,42 @@ import cv2
 FPS_A, W, H = 6, 270, 480
 
 
-def klatki(plik):
-    """Klatki w pionie 270x480 (kadr 9:16 ze środka, jak w rolce), szarość, 6 kl/s."""
+FPS_D = 30  # drgania ręki (5–15 Hz) i skoki obrotu widać dopiero przy 30 kl./s
+
+
+def klatki(plik, fps=FPS_A):
+    """Klatki w pionie 270x480 (kadr 9:16 ze środka, jak w rolce), szarość."""
     cmd = ["ffmpeg", "-v", "error", "-hwaccel", "auto", "-i", str(plik), "-vf",
-           f"fps={FPS_A},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
+           f"fps={fps},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
     buf = subprocess.run(cmd, capture_output=True).stdout
     n = len(buf) // (W * H)
     return np.frombuffer(buf[:n * W * H], np.uint8).reshape(n, H, W)
+
+
+def drgania(k30):
+    """Drgania na klatkę (30 kl./s): ruch kamery (przesunięcie + obrót) z punktów śledzonych metodą Lucasa-Kanade,
+    minus ruch wygładzony medianą z 7 klatek. Zostają szybkie drgnięcia ręki i skoki obrotu, płynny najazd nie przeszkadza.
+    Wynik = obrót [setne stopnia] + 10 x przesunięcie [px]. Dobre ujęcia: ok. 0,3–1; drgające: 2–4 i skoki ponad 8."""
+    n = len(k30)
+    tor = np.zeros((n, 3))
+    for i in range(1, n):
+        a, b = k30[i - 1], k30[i]
+        pkt = cv2.goodFeaturesToTrack(a, 150, 0.01, 8)
+        d = (0.0, 0.0, 0.0)
+        if pkt is not None and len(pkt) >= 8:
+            nowe, st, _ = cv2.calcOpticalFlowPyrLK(a, b, pkt, None, winSize=(21, 21), maxLevel=2)
+            ok = st.ravel() == 1
+            if ok.sum() >= 8:
+                M, _ = cv2.estimateAffinePartial2D(pkt[ok], nowe[ok])
+                if M is not None:
+                    d = (M[0, 2], M[1, 2], np.degrees(np.arctan2(M[1, 0], M[0, 0])) * 100)
+        tor[i] = tor[i - 1] + d
+    if n < 8:
+        return np.zeros(n)
+    pad = np.pad(tor, ((3, 3), (0, 0)), mode="edge")
+    gladki = np.stack([np.median(pad[i:i + 7], axis=0) for i in range(n)])
+    hf = np.abs(tor - gladki)
+    return hf[:, 2] + 10 * np.hypot(hf[:, 0], hf[:, 1])
 
 
 def ostrosc(f):
@@ -39,10 +68,12 @@ DLUGOSCI = (1.2, 1.6, 2.0, 2.6, 3.4)  # możliwe długości fragmentu [s]: dłu�
 
 
 def ocen_klip(plik, okno):
-    k = klatki(plik)
+    k30 = klatki(plik, FPS_D)  # jedno dekodowanie: 30 kl./s do drgań, co 5. klatka do reszty ocen
+    k = k30[::FPS_D // FPS_A]
     n = len(k)
     if n < 3:
         return None
+    drg30 = drgania(k30)
     ostr = np.array([ostrosc(f) for f in k])
     jasn = k.reshape(n, -1).mean(1) / 255
     przep = np.array([((f > 250).mean() + (f < 6).mean()) for f in k])
@@ -63,10 +94,13 @@ def ocen_klip(plik, okno):
             st = float(np.mean(szarp[s][1:])) if L > 1 else 0.0
             pr = float(np.mean(predk[s]))
             sw = float(np.mean(jasn[s])); pz = float(np.mean(przep[s]))
+            d30 = drg30[a * (FPS_D // FPS_A): (a + L) * (FPS_D // FPS_A)]
+            dr, dr_max = (float(np.mean(d30)), float(np.percentile(d30, 98))) if len(d30) else (0.0, 0.0)
             wynik = {"a": a, "L": L, "ostrosc": o_, "szarpanie": st, "predkosc": pr, "jasnosc": sw, "przepalenia": pz,
-                     "szarp_max": float(np.max(szarp[s][1:])) if L > 1 else 0.0}
+                     "szarp_max": float(np.max(szarp[s][1:])) if L > 1 else 0.0, "drgania": dr, "drgania_max": dr_max}
             # ocena okna (porównujemy okna w obrębie klipu; skala ostrości jest względna)
-            wynik["_s"] = np.log1p(o_) - 0.35 * st - 0.04 * max(0, pr - 6) - 3 * pz - 2 * abs(sw - 0.5) ** 2 + (0.15 if a >= FPS_A * 0.4 else 0)
+            wynik["_s"] = np.log1p(o_) - 0.35 * st - 0.04 * max(0, pr - 6) - 3 * pz - 2 * abs(sw - 0.5) ** 2 + (0.15 if a >= FPS_A * 0.4 else 0) \
+                - 0.15 * dr - (1.0 if dr > 4 or dr_max > 8 else 0)  # drgania ręki: wybieramy spokojny fragment
             if najl is None or wynik["_s"] > najl["_s"]:
                 najl = wynik
         return najl
@@ -88,6 +122,7 @@ def ocen_klip(plik, okno):
     a0 = najl["a"]
     podpis = [cv2.resize(k[min(n - 1, a0 + j)], (12, 21), interpolation=cv2.INTER_AREA).flatten().tolist() for j in (0, L // 2, L - 1)]
     return {"podpis": podpis, "od": round(od, 2), "do": round(od + L / FPS_A, 2), "dlugosc": round(n / FPS_A, 2),
+            "drgania": round(najl["drgania"], 2), "drgania_max": round(najl["drgania_max"], 1),
             "ostrosc": round(najl["ostrosc"], 1), "szarpanie": round(najl["szarpanie"], 2), "predkosc": round(najl["predkosc"], 2),
             "jasnosc": round(najl["jasnosc"], 3), "przepalenia": round(najl["przepalenia"], 3)}
 
@@ -101,10 +136,10 @@ def oceny_0_100(wyniki):
     ref = max(1e-6, float(np.percentile([w["ostrosc"] for w in ok], 80)))
     for w in ok:
         o = float(np.clip(1 + np.log(max(w["ostrosc"], 1e-6) / ref) / np.log(2.5), 0, 1))  # 1 = jak najostrzejsze, 0 = 2,5x mniej ostre
-        st = 1 / (1 + w["szarpanie"] / 3.0)                                       # 1 = płynnie
+        st = 1 / (1 + w["szarpanie"] / 3.0) / (1 + w.get("drgania", 0) / 3.0)   # 1 = płynnie, bez drgań ręki
         sw = max(0.0, 1 - 4 * (w["jasnosc"] - 0.5) ** 2 - 4 * w["przepalenia"])  # 1 = dobrze naświetlone
         w["ocena_tech"] = int(round(100 * (0.4 * o + 0.4 * st + 0.2 * sw)))
-        w["uwagi"] = [x for x, war in [("nieostre", o < 0.35), ("drga", st < 0.45), ("ciemne", w["jasnosc"] < 0.22),
+        w["uwagi"] = [x for x, war in [("nieostre", o < 0.35), ("drga", st < 0.45 or w.get("drgania", 0) > 4 or w.get("drgania_max", 0) > 8), ("ciemne", w["jasnosc"] < 0.22),
                                        ("prześwietlone", w["jasnosc"] > 0.8 or w["przepalenia"] > 0.15), ("szybki ruch", w["predkosc"] > 12)] if war]
 
 
@@ -149,7 +184,7 @@ def main():
     from concurrent.futures import ThreadPoolExecutor  # 3 klipy naraz: ffmpeg i OpenCV pracują poza GIL
 
     def jeden(p):
-        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v3"
+        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v4"
         return klucz, (pamiec.get(klucz) or ocen_klip(p, okno))
     with ThreadPoolExecutor(3) as ex:
         for i, (p, (klucz, w)) in enumerate(zip(pliki, ex.map(jeden, pliki)), 1):
