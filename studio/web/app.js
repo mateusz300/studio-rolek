@@ -6,7 +6,10 @@ const app = $("#app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const czas = s => { if (s == null || isNaN(s)) return "–"; const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(1).padStart(4, "0").replace(".", ",")}`; };
 const ETAPY = [["nagranie", "Nagranie"], ["ciecie", "Cięcie"], ["plan", "Plan ekranów"], ["podglad", "Podgląd"], ["render", "Render"], ["gotowy", "Gotowa rolka"]];
-const RODZAJE = { kamera: "Ty w kadrze", spacer: "Spacer z lektorem", porada: "Porada rynkowa" };
+const RODZAJE = { kamera: "Ty w kadrze", spacer: "Spacer z lektorem", prezentacja: "Prezentacja (sama muzyka)", porada: "Porada rynkowa" };
+// „Prezentacja” to spacer bez lektora w stylu Prezentacja premium (na serwerze: rodzaj spacer + styl prezentacja)
+const rodzajK = r => r.rodzaj === "spacer" && r.styl === "prezentacja" ? "prezentacja" : r.rodzaj;
+const rodzajN = r => RODZAJE[rodzajK(r)] || r.rodzaj;
 const STANY = { czeka: ["Czeka na Ciebie", "s-czeka"], pracuje: ["Pracuje w tle", "s-pracuje"], gotowe: ["Gotowe", "s-gotowe"], blad: ["Błąd", "s-blad"], szkic: ["Szkic", "s-szkic"], anulowana: ["Anulowana", "s-anulowana"] };
 const TYPY = ["hook", "duzy", "etykieta", "parametry", "cena", "lista", "naklejka", "karta_info", "wyszukiwarka", "slowo", "cta", "znak", "winieta", "pasek_postepu"];
 let timer = null, STYLE = null, FIRMY = null;
@@ -57,13 +60,13 @@ async function biblioteka() {
   <select id="fs" aria-label="Stan"><option value="">Stan: każdy</option>${Object.entries(STANY).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join("")}</select></div>
   <div style="font-size:13px;font-weight:700;margin-bottom:10px" id="ile"></div><div class="siatka" id="siatka"></div>`;
   const rysuj = () => {
-    const lista = rolki.filter(r => (!f.q || (r.tytul + " " + r.styl).toLowerCase().includes(f.q.toLowerCase())) && (!f.rodzaj || r.rodzaj === f.rodzaj) && (!f.stan || r.stan === f.stan));
+    const lista = rolki.filter(r => (!f.q || (r.tytul + " " + r.styl).toLowerCase().includes(f.q.toLowerCase())) && (!f.rodzaj || rodzajK(r) === f.rodzaj) && (!f.stan || r.stan === f.stan));
     $("#ile").textContent = `${lista.length} ${lista.length === 1 ? "rolka" : "rolek"}`;
     $("#siatka").innerHTML = lista.length ? lista.map(r => {
       const [st, kl] = STANY[r.stan] || ["", ""];
       return `<a class="karta kafel" href="#/rolka/${r.id}"><div class="min">${r.miniatura ? `<img src="/pliki/${r.id}/${r.miniatura}" alt="">` : `<span>brak kadru</span>`}</div>
       <div class="tr"><div class="wiersz" style="justify-content:space-between"><span class="nr">${String(r.nr).padStart(2, "0")}</span><span class="status ${kl}" style="font-size:11px;padding:2px 9px">${st}</span></div>
-      <b>${esc(r.tytul)}</b><small>${RODZAJE[r.rodzaj] || r.rodzaj} · Styl: ${esc(r.styl)}</small></div></a>`;
+      <b>${esc(r.tytul)}</b><small>${rodzajN(r)} · Styl: ${esc(r.styl)}</small></div></a>`;
     }).join("") : `<div class="karta pusto" style="grid-column:1/-1">Nie ma jeszcze rolek. <a href="#/nowa">Zrób pierwszą</a>.</div>`;
   };
   $("#q").oninput = e => { f.q = e.target.value; rysuj(); };
@@ -83,7 +86,7 @@ async function nowa() {
   const radio = (nazwa, v, t, o, akt) => `<button type="button" class="radio ${akt ? "akt" : ""}" data-p="${nazwa}" data-v="${v}"><i></i><span><b>${t}</b><small>${o}</small></span></button>`;
   const pole = (sc, l, v, flex = "1 1 160px", ph = "") => `<label class="pole" style="flex:${flex}">${l}<input data-f="${sc}" value="${esc(v)}" placeholder="${esc(ph)}"></label>`;
   const rysuj = () => {
-    const sp = F.rodzaj === "spacer";
+    const pr = F.rodzaj === "prezentacja", sp = F.rodzaj === "spacer" || pr;
     const plik = p => p ? `<div class="plik"><div><b style="color:var(--zielony-ciemny)">✓ Dodane</b><div style="font-weight:700">${esc(p.name)}</div><div class="maly-tekst">${(p.size / 1e6).toFixed(1)} MB. Wgra się po kliknięciu „Załóż rolkę”.</div></div></div>` : "";
     const fm = fi[F.firma];
     app.innerHTML = `<a class="wstecz" href="#/">← Biblioteka</a>
@@ -100,14 +103,14 @@ async function nowa() {
     <section class="karta sek"><h2><span class="num">3</span>Styl montażu <span class="dop">${st.length} stylów · <a href="#/style">opisy</a></span></h2>
       <div class="style">${st.map(s => `<button type="button" class="styl ${s.id === F.styl ? "akt" : ""}" data-p="styl" data-v="${s.id}"><b>${esc(s.nazwa)}</b><span>${esc(s.opis)}</span><span class="etyk">${esc(s.stan)}</span></button>`).join("")}</div>
       <div class="wiersz" style="font-size:13px">Kolor akcentu <input type="color" data-f="kolor_akcent" value="${F.kolor_akcent || st.find(s => s.id === F.styl)?.akcent || "#C8A46A"}" aria-label="Kolor akcentu" style="width:44px;height:32px;border:1px solid var(--linia2);border-radius:8px;padding:2px"></div></section>
-    <section class="karta sek"><h2><span class="num">4</span>${sp ? "Tekst lektora" : "Scenariusz"}</h2>
+    ${pr ? `<section class="karta sek"><h2><span class="num">4</span>Bez lektora</h2><p class="maly-tekst">Same ujęcia i muzyka. Cięcia wpadną równo w rytm muzyki, tempo wybierzesz na etapie cięcia. Ujęcia ułóż jak we wzorach: najładniejsze na start, salon i kuchnia, detale co 2–3 ujęcia, sypialnia, łazienka, na koniec balkon albo dron.</p></section>` : `<section class="karta sek"><h2><span class="num">4</span>${sp ? "Tekst lektora" : "Scenariusz"}</h2>
       <div class="wiersz">${sp ? radio("scen", "nagranie", "Napisze automat z oferty", "60–90 słów na 30 s. Dostaniesz go do akceptacji, potem nagrywasz telefonem.", F.scenariusz.tryb !== "mam") + radio("scen", "mam", "Mam swój tekst", "Wklejasz tekst, który przeczytasz.", F.scenariusz.tryb === "mam")
         : radio("scen", "nagranie", "Bez scenariusza", "Mówisz swobodnie. Automat wybierze ostatnie udane podejścia i wytnie pomyłki.", F.scenariusz.tryb !== "mam") + radio("scen", "mam", "Mam scenariusz", "Wklejasz, co mówisz. Pomaga wybrać dobre podejścia.", F.scenariusz.tryb === "mam")}</div>
-      ${F.scenariusz.tryb === "mam" ? `<label class="pole">Tekst<textarea data-f="scen_tekst" rows="5">${esc(F.scenariusz.sceny.map(s => s.lektor).join("\n"))}</textarea></label>` : ""}</section>
-    <section class="karta sek"><h2><span class="num">5</span>${sp ? "Ujęcia i lektor" : "Nagranie"} <span class="dop">(możesz dodać później)</span></h2>
+      ${F.scenariusz.tryb === "mam" ? `<label class="pole">Tekst<textarea data-f="scen_tekst" rows="5">${esc(F.scenariusz.sceny.map(s => s.lektor).join("\n"))}</textarea></label>` : ""}</section>`}
+    <section class="karta sek"><h2><span class="num">5</span>${pr ? "Ujęcia i muzyka" : sp ? "Ujęcia i lektor" : "Nagranie"} <span class="dop">(możesz dodać później)</span></h2>
       ${sp ? `<div class="upload" data-up="ujecie"><b>Przeciągnij tu ujęcia mieszkania albo kliknij i wybierz</b><div class="maly-tekst">Kolejność plików = kolejność w rolce. Nagrywaj w pionie, wolnym ruchem.</div></div>
         ${F.pliki.ujecia.map((p, i) => `<div class="wiersz maly-tekst"><b>${i + 1}.</b> ${esc(p.name)} (${(p.size / 1e6).toFixed(1)} MB) <button class="link" data-usun-uj="${i}">usuń</button></div>`).join("")}
-        <div class="wiersz"><div class="upload" data-up="lektor" style="flex:1">${F.pliki.lektor ? "✓ " + esc(F.pliki.lektor.name) : "<b>Plik lektora</b> (m4a, mp3, wav)"}</div><div class="upload" data-up="muzyka" style="flex:1">${F.pliki.muzyka ? "✓ " + esc(F.pliki.muzyka.name) : "<b>Muzyka</b> (opcjonalnie)"}</div></div>`
+        <div class="wiersz">${pr ? "" : `<div class="upload" data-up="lektor" style="flex:1">${F.pliki.lektor ? "✓ " + esc(F.pliki.lektor.name) : "<b>Plik lektora</b> (m4a, mp3, wav)"}</div>`}<div class="upload" data-up="muzyka" style="flex:1">${F.pliki.muzyka ? "✓ " + esc(F.pliki.muzyka.name) : pr ? "<b>Muzyka</b> (potrzebna do cięć w rytm)" : "<b>Muzyka</b> (opcjonalnie)"}</div></div>`
         : (F.pliki.nagranie ? plik(F.pliki.nagranie) + `<button class="link" data-up="nagranie">Zmień plik</button>` : `<div class="upload" data-up="nagranie"><b>Przeciągnij tu nagranie z telefonu albo kliknij i wybierz</b><div class="maly-tekst">Nagrywaj w pionie. Pomyliłeś się? Powtórz zdanie od początku, nieudane podejście wypadnie.</div></div>`)}
     </section>
     <section class="karta sek"><h2><span class="num">6</span>Kto robi rolkę <span class="dop">(poprawki słowami)</span></h2>
@@ -143,6 +146,10 @@ async function nowa() {
       if (p === "scen") F.scenariusz.tryb = v; else F[p] = v;
       if (p === "firma") F.model = fi[v].modele[0][0];
       if (p === "styl") F.kolor_akcent = "";
+      if (p === "rodzaj" && v === "prezentacja") F.styl = "prezentacja";
+      else if (p === "rodzaj" && F.styl === "prezentacja") F.styl = v === "spacer" ? "nowoczesny" : "kinowy";
+      if (p === "styl" && v === "prezentacja") F.rodzaj = "prezentacja";
+      else if (p === "styl" && F.rodzaj === "prezentacja") F.rodzaj = "spacer";
       return rysuj();
     }
     if (b.dataset.up) { rolaUp = b.dataset.up; wejscie.multiple = rolaUp === "ujecie"; wejscie.accept = ["lektor", "muzyka"].includes(rolaUp) ? "audio/*,video/*" : "video/*"; return wejscie.click(); }
@@ -165,7 +172,7 @@ async function nowa() {
     b.disabled = true;
     try {
       const o = { ...F.oferta, atuty: F.oferta.atuty.filter(Boolean) };
-      const m = await api("/api/rolki", { method: "POST", body: { ...F, tytul: F.tytul || o.lokalizacja || "Nowa rolka", oferta: o, pliki: undefined } });
+      const m = await api("/api/rolki", { method: "POST", body: { ...F, rodzaj: F.rodzaj === "prezentacja" ? "spacer" : F.rodzaj, tytul: F.tytul || o.lokalizacja || "Nowa rolka", oferta: o, pliki: undefined } });
       const kol = [];
       if (F.pliki.nagranie) kol.push(["nagranie", F.pliki.nagranie]);
       F.pliki.ujecia.forEach(p => kol.push(["ujecie", p]));
@@ -226,7 +233,7 @@ function rysujRolke() {
   zatrzymajPodglad();
   const m = R, et = widokEtapu || m.etap;
   const [st, kl] = STANY[m.stan] || ["", ""];
-  const tags = [RODZAJE[m.rodzaj], "Styl: " + m.styl, m.format, m.dane.os ? "ok. " + Math.round(m.dane.os.czas) + " s" : null, (FIRMY_NAZWA[m.firma] || "Claude")].filter(Boolean);
+  const tags = [rodzajN(m), "Styl: " + m.styl, m.format, m.dane.os ? "ok. " + Math.round(m.dane.os.czas) + " s" : null, (FIRMY_NAZWA[m.firma] || "Claude")].filter(Boolean);
   app.innerHTML = `<a class="wstecz" href="#/">← Biblioteka</a>
   <div class="wiersz"><h1>${String(m.nr).padStart(2, "0")} · ${esc(m.tytul)}</h1><span class="status ${kl}">${st}</span>${m.czeka_od ? `<span class="maly-tekst">czeka od ${m.czeka_od.slice(11, 16)}</span>` : ""}</div>
   <div class="wiersz" style="margin-top:12px">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>
@@ -657,7 +664,7 @@ async function widokKoszty() {
   const k = await api("/api/koszty");
   app.innerHTML = `<h1>Koszty</h1><p class="opis">Transkrypcja i render idą na tym komputerze (0 zł). Modele AI liczą się do limitów Twoich subskrypcji.</p>
   <div class="karta" style="margin-top:18px;overflow-x:auto"><table class="t"><thead><tr><th scope="col" style="width:40%">Rolka</th><th scope="col" style="width:20%">Rodzaj</th><th scope="col" style="width:15%">Render</th><th scope="col" style="width:10%">Poprawki</th><th scope="col" style="width:15%">Model</th></tr></thead>
-  <tbody>${k.map(r => `<tr><td><a href="#/rolka/${r.id}">${esc(r.tytul)}</a></td><td>${RODZAJE[r.rodzaj] || ""}</td><td>${r.render_s ? Math.round(r.render_s / 60) + " min" : "–"}</td><td>${r.poprawki}</td><td>${esc(r.model)}</td></tr>`).join("") || `<tr><td colspan="5">Brak rolek.</td></tr>`}</tbody></table></div>`;
+  <tbody>${k.map(r => `<tr><td><a href="#/rolka/${r.id}">${esc(r.tytul)}</a></td><td>${rodzajN(r)}</td><td>${r.render_s ? Math.round(r.render_s / 60) + " min" : "–"}</td><td>${r.poprawki}</td><td>${esc(r.model)}</td></tr>`).join("") || `<tr><td colspan="5">Brak rolek.</td></tr>`}</tbody></table></div>`;
 }
 
 async function widokSystem() {
