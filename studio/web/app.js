@@ -533,6 +533,11 @@ function panelCieciaSpaceru(l) {
     const t = e.target;
     if (t.id === "grajc") return grajC();
     if (t.dataset.sel || t.dataset.tempo || t.dataset.zw || t.id === "zuj" || t.dataset.gora) zatrzymajC();
+    if (t.dataset.sel || t.dataset.tempo || t.dataset.zw) {  // przeliczenie trwa do ok. 30 s: blokada przycisków i komunikat
+      if (l.dataset.liczy) return;
+      l.dataset.liczy = "1"; l.querySelectorAll("[data-sel],[data-tempo],[data-zw]").forEach(b => b.disabled = true);
+      toast("Przeliczam ujęcia, to potrwa do ok. 30 s…");
+    }
     if (t.dataset.zw) { R = await akcja(m.id, { akcja: "zwolnienia", zwolnienia: t.dataset.zw }); toast(t.dataset.zw === "bez" ? "Ujęcia w normalnym tempie." : "Nagrania 60 kl./s zwolnione o połowę."); return panelCieciaSpaceru(l); }
     if (t.id === "zlt") { R = await akcja(m.id, { akcja: "zapisz_lektor_tekst", tekst: $("#lt").value }); toast("Tekst zapisany."); }
     if (t.id === "zuj") { R = await akcja(m.id, { akcja: "zapisz_ujecia", ujecia: uj }); toast("Ujęcia zapisane."); }

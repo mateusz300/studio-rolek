@@ -1192,11 +1192,12 @@ def akcja(rid, d):
                     if nr in r[k]: r[k].remove(nr)
                 r["wymuszone" if d["co"] == "przywroc" else "wyrzucone"].append(nr)
             zmien(rid, fn)
-        m = uzupelnij_fps(rid)
-        wybor = selekcja_ujec(rid, tylko_kolejnosc=True) if (folder(rid) / "selekcja" / "selekcja.json").exists() else None
-        uj = P.ujecia_prezentacji(m, m.get("rytm"), wybor)
-        zapisz_json(folder(rid) / "ujecia.json", uj)
-        zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
+        with ZAMEK_UJEC.setdefault(rid, threading.Lock()):  # kilka kliknięć naraz: przeliczamy po kolei, nie równolegle
+            m = uzupelnij_fps(rid)
+            wybor = selekcja_ujec(rid, tylko_kolejnosc=True) if (folder(rid) / "selekcja" / "selekcja.json").exists() else None
+            uj = P.ujecia_prezentacji(m, m.get("rytm"), wybor)
+            zapisz_json(folder(rid) / "ujecia.json", uj)
+            zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
     elif a == "wybierz_okladke":
         wybierz_okladke(rid, d["nr"])
     elif a == "zapisz_ustawienia":
@@ -1250,6 +1251,7 @@ def koszty():
 
 
 START_COMMIT = None
+ZAMEK_UJEC = {}
 
 
 def main():
