@@ -276,7 +276,7 @@ function kartaDecyzji(e) {
     liczby = [["Sceny", pl.sceny.length], ["Plansze", pl.sceny.reduce((a, x) => a + (x.elementy || []).length, 0) + (pl.globalne || []).length], ["Długość rolki", d.os ? czas(d.os.czas) : "–"]];
     przycisk = "Akceptuję plan ekranów"; po = "Po akceptacji zobaczysz podgląd całości. Render pójdzie dopiero po Twoim „ok”.";
   } else if (e === "podglad") {
-    const szybki = m.render_tryb === "szybki";
+    const szybki = m.render_tryb === "szybki" && !["lekko", "mocno"].includes(obrazRolki(m).tlo);
     const min = d.os ? Math.max(1, Math.round(d.os.czas * (m.sek_renderu_na_sek || 25) * (szybki ? 0.5 : 1) / 60)) : null;
     liczby = [["Długość", d.os ? czas(d.os.czas) : "–"], ["Render", "na tym komputerze, 0 zł"], ["Potrwa (szacunek)", min ? `ok. ${min} min` : "–"]];
     przycisk = "Akceptuję podgląd, renderuj rolkę"; po = "Render idzie w tle. Możesz zamknąć kartę, a nawet przeglądarkę. Nie usypiaj tylko komputera.";
@@ -290,6 +290,7 @@ function kartaDecyzji(e) {
     <div class="liczby">${liczby.map(([a, b]) => `<div><span>${a}</span><b>${esc(b ?? "–")}</b></div>`).join("")}</div>
     ${s.blad_poprawki ? `<div class="blad">Poprawka się nie udała: ${esc(s.blad_poprawki)}</div>` : ""}
     ${e === "podglad" ? `<div class="pigulki" title="Szybki render wycina tło tylko pod planszami za Tobą (np. tytułem na start), a napisy na dole są na wierzchu.">${[["pelny", "Pełny (tekst za Tobą)"], ["szybki", "Szybki, bez wycinania"]].map(([k, n]) => `<button type="button" data-tryb="${k}" class="${(m.render_tryb || "pelny") === k ? "akt" : ""}">${n}</button>`).join("")}</div>` : ""}
+    ${e === "podglad" ? panelObrazu(m) : ""}
     <button class="btn ${e === "gotowy" ? "zielony" : "glowny"}" data-a="akceptuj">${przycisk}</button>
     ${e === "gotowy" && d.kontrola ? `<a class="btn" href="/pliki/${m.id}/${d.kontrola}" target="_blank">Przejrzyj klatka po klatce</a>` : ""}
     <details ${s.blad_poprawki ? "open" : ""}><summary class="btn" style="list-style:none">Poproś o poprawki</summary>
@@ -304,10 +305,34 @@ function kartaDecyzji(e) {
     <button class="link" style="align-self:center" id="anuluj">Anuluj rolkę</button>`;
 }
 
+// Wygląd obrazu wybierany przy każdej rolce. Domyślnie ostro i kontrastowo, tło bez zmian.
+const OBRAZ_DOMYSLNY = { kontrast: "mocny", ostrosc: "ostrzej", tlo: "bez" };
+const obrazRolki = m => ({ ...OBRAZ_DOMYSLNY, ...(m.obraz || {}) });
+function panelObrazu(m) {
+  const o = obrazRolki(m);
+  const rzad = (klucz, nazwa, opcje) => `<div class="maly-tekst" style="font-weight:700;margin-top:4px">${nazwa}</div><div class="pigulki">${opcje.map(([v, t]) =>
+    `<button type="button" data-obraz="${klucz}" data-v="${v}" class="${o[klucz] === v ? "akt" : ""}">${t}</button>`).join("")}</div>`;
+  return `<div title="Kontrast i ostrość prawie nie wydłużają renderu. Rozmyte tło wycina Cię z każdej klatki, więc render trwa jak pełny.">
+    <b style="font-size:14px">Wygląd obrazu</b>
+    ${rzad("kontrast", "Kontrast", [["naturalny", "Naturalny"], ["mocny", "Mocny"]])}
+    ${rzad("ostrosc", "Ostrość", [["zwykla", "Zwykła"], ["ostrzej", "Ostrzej"], ["mocno", "Mocno"]])}
+    ${m.rodzaj === "spacer" ? "" : rzad("tlo", "Tło za Tobą", [["bez", "Bez zmian"], ["lekko", "Lekko rozmyte"], ["mocno", "Mocno rozmyte"]])}
+    ${o.tlo !== "bez" && m.rodzaj !== "spacer" ? `<p class="maly-tekst">Rozmycie zobaczysz dopiero w gotowej rolce. Render potrwa dłużej.</p>` : ""}</div>`;
+}
+function filtrPodgladu(m) {  // przybliżenie kontrastu w podglądzie na żywo (wyostrzenie i rozmycie robi dopiero render)
+  return obrazRolki(m).kontrast === "mocny" ? "contrast(1.1) saturate(1.08)" : "";
+}
+
 async function obslugaAkcji(ev) {
-  const b = ev.target.closest("[data-a],#anuluj,[data-firma],[data-tryb]"); if (!b) return;
+  const b = ev.target.closest("[data-a],#anuluj,[data-firma],[data-tryb],[data-obraz]"); if (!b) return;
   const id = R.id;
   try {
+    if (b.dataset.obraz) {
+      const o = { ...obrazRolki(R), [b.dataset.obraz]: b.dataset.v };
+      await akcja(id, { akcja: "zapisz_ustawienia", dane: { obraz: o } }); R.obraz = o;
+      document.querySelectorAll("#ek video").forEach(v => { v.style.filter = filtrPodgladu(R); });
+      return rysujPrawa();
+    }
     if (b.dataset.tryb) { await akcja(id, { akcja: "zapisz_ustawienia", dane: { render_tryb: b.dataset.tryb } }); R.render_tryb = b.dataset.tryb; return rysujPrawa(); }
     if (b.dataset.firma) { await akcja(id, { akcja: "zapisz_ustawienia", dane: { firma: b.dataset.firma, model: "" } }); R.firma = b.dataset.firma; rysujPrawa(); $("details").open = true; return; }
     if (b.id === "anuluj") { if (!confirm("Anulować rolkę? Pliki zostają na dysku.")) return; R = await akcja(id, { akcja: "anuluj" }); return rysujRolke(); }
@@ -473,7 +498,7 @@ function uruchomPodglad() {
   const zrodla = {};
   if (sp) m.pliki.ujecia.forEach(u => { zrodla[u.plik] = u.podglad; });
   const pliki = [...new Set(os.ujecia.map(u => sp ? zrodla[u.plik.split(/[\\/]/).pop()] : "podglad.mp4"))];
-  ek.innerHTML = pliki.map((p, i) => `<video data-p="${esc(p)}" src="/pliki/${m.id}/zrodlo/${esc(p)}" preload="auto" playsinline ${sp ? "muted" : ""} style="opacity:${i ? 0 : 1}"></video>`).join("")
+  ek.innerHTML = pliki.map((p, i) => `<video data-p="${esc(p)}" src="/pliki/${m.id}/zrodlo/${esc(p)}" preload="auto" playsinline ${sp ? "muted" : ""} style="opacity:${i ? 0 : 1};filter:${filtrPodgladu(m)}"></video>`).join("")
     + `<iframe src="/silnik/szablony/nakladki.html" title="Plansze" style="transform:scale(${324 / 1080})"></iframe>`;
   const lektor = sp && m.pliki.lektor ? new Audio(`/pliki/${m.id}/zrodlo/${m.pliki.lektor}`) : null;
   const ifr = $("iframe", ek), suwak = $("#suwak");

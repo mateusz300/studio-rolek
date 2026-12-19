@@ -68,3 +68,11 @@ Własne animacje nieruchomości i budowy (SVG w kolorach marki, `szablony/animac
 - `szablony/nakladki.html` – wygląd i animacje wszystkich plansz
 - `marka/marka.json` – kolory, nazwa, logo (na razie tymczasowe)
 - `lekcje.md`, `CLAUDE.md`, `.claude/skills/montuj-rolke/` – zasady i skill dla Claude Code
+
+## Wygląd obrazu (przy każdej rolce)
+
+Pole `"obraz"` w rolka.json (SR ustawia je na etapie podglądu):
+- `kontrast`: `naturalny` / `mocny` (głębsze czernie, krzywa S, +8% nasycenia),
+- `ostrosc`: `zwykla` / `ostrzej` / `mocno` (unsharp tylko na jasności),
+- `tlo`: `bez` / `lekko` / `mocno` – rozmycie tła za osobą (gblur sigma 7 / 16) z maską MediaPipe przez całą rolkę.
+  Wstawki b-roll na pełny ekran i w okienku zostają ostre. Rozmycie wydłuża render (maska na każdej klatce).

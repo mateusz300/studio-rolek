@@ -294,7 +294,14 @@ def main():
     fa.append("".join(f"[{m}]" for m in miks) + f"amix=inputs={len(miks)}:normalize=0:duration=longest,"
               f"loudnorm=I=-14:TP=-1.5:LRA=11,atrim=0:{L:.3f},afade=t=in:d=0.05,afade=t=out:st={L - 0.7:.3f}:d=0.7,aresample=48000[aout]")
     # Korekcja koloru całości
-    K = R.get("kolor")
+    K = dict(R.get("kolor") or {})
+    O = R.get("obraz") or {}  # wygląd obrazu wybierany przy każdej rolce: kontrast, ostrość, rozmycie tła
+    if O.get("kontrast") == "mocny":  # głębsze czernie i soczystsze kolory, bez przepalania świateł
+        K["kontrast"] = round(K.get("kontrast", 1.0) * 1.1, 3); K["nasycenie"] = round(K.get("nasycenie", 1.0) * 1.08, 3)
+        K["dodatkowe"] = ",".join(x for x in (K.get("dodatkowe"), "curves=all='0/0 0.12/0.09 0.5/0.5 0.88/0.91 1/1'") if x)
+    if O.get("ostrosc") in ("ostrzej", "mocno"):  # wyostrzenie tylko jasności (bez kolorowych obwódek)
+        sila = 0.9 if O["ostrosc"] == "mocno" else 0.55
+        K["dodatkowe"] = ",".join(x for x in (K.get("dodatkowe"), f"unsharp=5:5:{sila}:5:5:0") if x)
     if K:
         fv.append(f"[{ostv}]eq=contrast={K.get('kontrast', 1.0)}:saturation={K.get('nasycenie', 1.0)}:brightness={K.get('jasnosc', 0.0)}:gamma={K.get('gamma', 1.0)}"
                   + (f",colortemperature=temperature={K['temperatura']}" if K.get("temperatura") else "")
@@ -344,7 +351,8 @@ def main():
     os_czasu = {"fps": FPS, "czas": L, "marka": marka, "elementy": [e for e in elementy_html if e.get("warstwa") != "za"],
                 "napisy": napisy if styl_n.get("warstwa") != "za" else [], "styl_napisow": styl_n, "podglad_strefy": R.get("podglad_strefy", False)}
     (tmp / "os.json").write_text(json.dumps(os_czasu, ensure_ascii=False, indent=1), encoding="utf-8")
-    potrzebna_maska = bool(za or za_toba or styl_n.get("warstwa") == "za")
+    rozmycie = {"lekko": 7, "mocno": 16}.get(O.get("tlo"), 0)  # siła rozmycia tła (sigma w pikselach przy 1080 px)
+    potrzebna_maska = bool(za or za_toba or styl_n.get("warstwa") == "za" or rozmycie)
     if potrzebna_maska:  # warstwa „za Tobą”: grafiki/napisy wchodzą między tło a osobę
         os_za = dict(os_czasu, elementy=za, napisy=napisy if styl_n.get("warstwa") == "za" else [])
         (tmp / "os_za.json").write_text(json.dumps(os_za, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -383,11 +391,18 @@ def main():
         # Gdy za Tobą stoją tylko krótkie plansze (np. tytuł na start), maskę liczymy wyłącznie w ich oknach czasu:
         # poza nimi warstwa „za” jest pusta, więc maska nie jest potrzebna. Kilka razy szybciej niż cała rolka.
         env_m = dict(os.environ)
-        if za and not za_toba and styl_n.get("warstwa") != "za":
+        if za and not za_toba and styl_n.get("warstwa") != "za" and not rozmycie:
             env_m["MASKA_OKNA"] = ",".join(f"{max(0, e['od'] - 0.15):.3f}-{e['do'] + 0.15:.3f}" for e in za)
         uruchom([sys.executable, str(SILNIK / "skrypty" / "maska.py"), baza_mov, str(tmp / "maska.mkv")], env=env_m)
         wej3 += ["-i", str(tmp / "maska.mkv")]; nx = 3
         tlo = "0:v"
+        if rozmycie:  # tło rozmyte jak z jasnego obiektywu; Ty zostajesz ostry (warstwa osoby z maski idzie na wierzch)
+            # Wstawki na pełny ekran i w okienku (b-roll) zostają ostre: tam nie ma osoby do odcięcia.
+            okna_b = [(czas(w["od"]), czas(w["do"])) for w in R.get("wstawki", []) if w.get("tryb") != "za_toba"]
+            wyl = "+".join(f"between(t,{a_:.3f},{b_:.3f})" for a_, b_ in okna_b)
+            graf.append(f"[0:v]split[ost][dor];[dor]gblur=sigma={rozmycie}:steps=2[roz];"
+                        f"[ost][roz]overlay=0:0" + (f":enable='not({wyl})'" if wyl else "") + "[tlr]")
+            tlo = "tlr"
         for j, w in enumerate(za_toba):  # ujęcie mieszkania zamiast tła za Tobą
             wej3 += ["-i", str(sdr(sciezka(w["plik"])))]
             a_, b_ = czas(w["od"]), czas(w["do"])

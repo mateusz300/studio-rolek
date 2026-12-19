@@ -453,8 +453,15 @@ def krok_render(rid):
     czekaj_na_sdr(rid)
     t0 = time.time()
     plik_rolki = f / "rolka.json"
+    r = czytaj(plik_rolki)
+    # Wygląd obrazu wybrany przy tej rolce (kontrast, ostrość, rozmycie tła) idzie do silnika w chwili renderu,
+    # więc zmiana przełączników na etapie podglądu nie wymaga przebudowy planu.
+    r["obraz"] = obraz_rolki(meta(rid))
+    plik_rolki = f / "rolka_render.json"
+    zapisz_json(plik_rolki, r)
+    if r["obraz"].get("tlo") in ("lekko", "mocno"):
+        log(rid, "Rozmyte tło: wycinam Cię z każdej klatki (to wydłuża render).")
     if meta(rid).get("render_tryb") == "szybki":  # bez wycinania tła: wszystko na wierzchu, ok. 2x szybciej
-        r = czytaj(plik_rolki)
         # Krótkie plansze „za Tobą” (np. tytuł na start) zostają: silnik liczy maskę tylko w ich oknach czasu, więc to tanie.
         # Wycinanie przez całą rolkę (napisy za Tobą, ujęcia za Tobą) w szybkim trybie pomijamy.
         if isinstance(r.get("styl_napisow"), dict):
@@ -468,6 +475,16 @@ def krok_render(rid):
     zmien(rid, lambda m: (m["etapy"]["render"].update(czas_renderu=round(time.time() - t0)), m["etapy"]["gotowy"].update(kontrola=kontrola)))
     ustaw_etap(rid, "render", "zaakceptowane", gotowe=teraz())
     ustaw_etap(rid, "gotowy", "do_decyzji")
+
+
+OBRAZ_DOMYSLNY = {"kontrast": "mocny", "ostrosc": "ostrzej", "tlo": "bez"}
+
+
+def obraz_rolki(m):
+    o = dict(OBRAZ_DOMYSLNY, **(m.get("obraz") or {}))
+    if m.get("rodzaj") == "spacer":  # w spacerze nie ma osoby do odcięcia od tła
+        o["tlo"] = "bez"
+    return o
 
 
 def kontrola_techniczna(rid, plik):
@@ -957,7 +974,8 @@ def szacunek_etapu(e, jedn, m):
     if e == "gotowy" or not jedn:
         return None
     if e == "render":
-        return round(jedn * tempo_renderu() * (0.5 if m.get("render_tryb") == "szybki" else 1))
+        rozmyte = obraz_rolki(m).get("tlo") in ("lekko", "mocno")  # rozmyte tło = maska przez całą rolkę
+        return round(jedn * tempo_renderu() * (0.5 if m.get("render_tryb") == "szybki" and not rozmyte else 1))
     st, tempo = DOMYSLNE_TEMPO.get(e, (20, 1.0))
     pomiary = (czytaj(DANE / "_czasy.json") or {}).get(e, [])
     if pomiary:  # średnie tempo z ostatnich pomiarów (stała zostaje domyślna)
@@ -1005,7 +1023,7 @@ def akcja(rid, d):
         (folder(rid) / "ANULUJ").write_text("1")
         zmien(rid, lambda m: m.update(stan="anulowana"))
     elif a == "zapisz_ustawienia":
-        zmien(rid, lambda m: m.update({k: v for k, v in d["dane"].items() if k in ("tytul", "oferta", "styl", "kolor_akcent", "firma", "model", "effort", "tryb_pracy", "scenariusz", "render_tryb")}))
+        zmien(rid, lambda m: m.update({k: v for k, v in d["dane"].items() if k in ("tytul", "oferta", "styl", "kolor_akcent", "firma", "model", "effort", "tryb_pracy", "scenariusz", "render_tryb", "obraz")}))
     elif a == "zapisz_ciecie":  # ręczne zaznaczenie słów do wycięcia
         f = folder(rid); c = czytaj(f / "ciecie.json")
         c["usun"] = sorted(set(int(i) for i in d["usun"]))
