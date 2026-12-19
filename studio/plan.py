@@ -248,7 +248,8 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=16):
         inne_juz = juz.setdefault(p, [])
         szer_juz = [x for x in inne_juz if x.get("typ") != "detal"]
         osobne = inne_juz and max(sim(k, x) for x in inne_juz) < 0.65
-        za_duzo = (ile_p.get(p, 0) >= limit_p(p) and not (osobne and ile_p.get(p, 0) < 5)) or \
+        za_duzo = (ile_p.get(p, 0) >= limit_p(p) and not (osobne and ile_p.get(p, 0) < 4)) or \
+                  (k.get("typ") == "detal" and sum(1 for x in inne_juz if x.get("typ") == "detal") >= 2) or \
                   (k.get("typ") != "detal" and len(szer_juz) >= 2 and max(sim(k, x) for x in szer_juz) >= 0.75) or \
                   (k.get("typ") != "detal" and any(sim(k, x) >= 0.80 for x in inne_juz)) or \
                   (k.get("typ") == "detal" and any(sim(k, x) >= 0.70 for x in inne_juz if x.get("typ") == "detal"))
@@ -292,6 +293,10 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=16):
             if det: seq.append(det.pop(0))
             if not szer: seq += det; det = []
         wynik += seq
+    # słaby kadr (korytarz, pusty pokój, niska ocena) nie zamyka rolki: ostatnie ujęcie stoi pod planszą z logo
+    slabe = lambda k: k.get("pomieszczenie") in ("przedpokoj", "inne", "garderoba", "klatka") or (k.get("ladnosc") or 6) <= 5
+    while len(wynik) > 10 and slabe(wynik[-1]) and wynik[-1]["nr"] not in wymus:
+        odrzucone.append(dict(wynik.pop(), powod="słaby kadr na koniec rolki"))
     return wynik, odrzucone
 
 
