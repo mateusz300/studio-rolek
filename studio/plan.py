@@ -325,9 +325,10 @@ def ujecia_prezentacji(m, rytm=None, wybor=None):
             nudne = u.get("pomieszczenie") in ("przedpokoj", "inne", "garderoba") or (u.get("ladnosc") or 6) <= 5
             gora = min(zakres[1], 1.6) if nudne else zakres[1]
             chce = max(zakres[0], min(gora, chce))
-            kk = max(1, round(chce / okres))
-            if okres < 0.55 and kk % 2:  # szybka muzyka: parzyście uderzeń, cięcia na mocnych częściach taktu
-                kk += 1 if (kk + 1) * okres <= gora + 0.3 else -1
+            # w dół do całych uderzeń: ujęcie nie wychodzi poza spokojny fragment z selekcji (najwyżej o 15% uderzenia)
+            kk = max(1, int(chce / okres + 0.15))
+            if okres < 0.55 and kk % 2 and kk > 1:  # szybka muzyka: parzyście uderzeń, cięcia na mocnych częściach taktu
+                kk -= 1
             dlug.append(max(1, kk))
         while sum(dlug) * okres > 30 and max(dlug) > 1:  # rolka najwyżej ok. 30 s: skracamy najdłuższe
             dlug[dlug.index(max(dlug))] -= 1
