@@ -592,7 +592,8 @@ def poprawka(rid, etap, uwaga):
             os_ = czytaj(f / "os.json") or {}
             tekst = P.tekst_z_czasami(slowa, os_.get("ujecia", []))
             ik = ", ".join(sorted(p.stem for p in (SILNIK / "szablony" / "ikony").glob("*.svg"))) if SILNIK else ""
-            odp = zapytaj_claude(rid, P.PROMPT_PLAN.format(uwaga=uwaga, plan=json.dumps(plan, ensure_ascii=False), lekcje=lekcje + ("\nDostępne ikony (tylko te nazwy): " + ik if ik else ""),
+            em = ", ".join(czytaj(SILNIK / "szablony" / "emoji.json") or {}) if SILNIK else ""
+            odp = zapytaj_claude(rid, P.PROMPT_PLAN.format(uwaga=uwaga, plan=json.dumps(plan, ensure_ascii=False), lekcje=lekcje + ("\nDostępne ikony (tylko te nazwy): " + ik if ik else "") + ("\nDostępne emoji (tylko te nazwy): " + em if em else ""),
                                                             tekst=tekst, oferta=json.dumps(m["oferta"], ensure_ascii=False)), m["model"], m.get("firma", "claude"), m.get("effort"))
             nowy = wyciagnij_json(odp)
             if "sceny" not in nowy:

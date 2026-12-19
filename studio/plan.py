@@ -157,7 +157,11 @@ EMOJI_SLOWA = [(r"spad|tani|obniż|obniz|kryzys|bańk|bank", "spadek"), (r"rośn
                (r"praw|tak\b|pewn|gwarant", "tak"), (r"przesąd|przesad|myśl|mysl|zastanów|zastanow|pytan|dlaczego", "mysli"),
                (r"uwag|ostrzeg|ryzyk|pułapk|pulapk|niebezp", "uwaga"), (r"szok|niesamow|wow|zaskocz", "szok"), (r"dom|mieszkan|lokal|nieruchom", "dom"),
                (r"umow|notariusz|transakc|sprzeda|kupi", "umowa"), (r"deweloper|firm|przedsięb|przedsieb|biznes", "monokl"),
-               (r"szybk|tydzień|tydzien|ekspres", "rakieta"), (r"super|świetn|swietn|ideal|najlep", "iskry")]
+               (r"szybk|tydzień|tydzien|ekspres", "rakieta"), (r"super|świetn|swietn|ideal|najlep", "iskry"),
+               (r"bezpiecz|zamk|ochron", "klodka"), (r"szuka|znajd|okazj", "lupa"), (r"przeprowadz|wyprowadz", "przeprowadzka"),
+               (r"podpis|akt\b|papier|dokument", "podpis"), (r"remont|budow|wykończ|wykoncz", "budowa"), (r"słońc|slonc|jasn|widok", "slonce"),
+               (r"sukces|wygra|udało|udalo", "puchar"), (r"klient|kupując|kupujac|ludzi", "oczy"), (r"agent|pośredn|posredn", "ty"),
+               (r"sąsiad|sasiad", "brew"), (r"czas|długo|dlugo|czeka", "slimak"), (r"cel\b|plan", "cel")]
 
 
 def emoji(t):
@@ -431,8 +435,7 @@ cta(tekst,podtekst), znak, winieta(pozycja,sila), duzy(tekst z | między liniami
 naklejka(tekst,ikona,x,top), karta_info(tytul,opis,ikona,top,obrot), wyszukiwarka(tekst), lista(tytul,punkty:[{{tekst,od,ikona}}],podswietl_aktualny),
 slowo(tekst,podpis), pasek_postepu, emoji(emoji,x,top,rozmiar: samo animowane emoji).
 Animacje: naklejka, karta_info i etykieta mogą mieć pole "emoji" zamiast "ikona" (animowane emoji, żywsze niż ikona; ikony Lucide też same się rysują).
-Emoji (tylko te nazwy): dom, pieniadze, ogien, zachwyt, szok, mysli, kciuk, oklaski, rakieta, wzrost, spadek, alarm, serce, oczy, usmiech,
-smiech, nie, tak, impreza, glowa_wybucha, grymas, machanie, w_dol, w_prawo, iskry, pomysl, autobus, auto, umowa, sto, uwaga, zakochany, ups, hurra, sila, monokl.
+Emoji: tylko nazwy z listy „Dostępne emoji” na końcu zasad (jest ich ponad 150: dom, pieniadze, wzrost, spadek, umowa, podpis, klodka, lupa, przeprowadzka, slonce, kawa, szampan, puchar, zachwyt, szok, mysli, nie, tak, uwaga...).
 Dobieraj emoji do sensu zdania (np. „ceny spadną” -> spadek, „to mit” -> nie). Nie więcej niż jedno animowane emoji naraz w kadrze. Czasy: "z12.5" = sekunda nagrania źródłowego, "u3+0.2" = po wejściu 3. ujęcia, "koniec-2".
 Ikony (Lucide): sun, train-front, bus, paint-roller, car, school, trees, volume-x, eye, house, bath, bed, sofa, banknote, shield-check,
 map-pin, check, trash-2, compass, construction, building, building-2, handshake, megaphone, file-text, key, ruler, wallet, percent.

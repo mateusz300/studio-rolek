@@ -12,13 +12,8 @@ import json, os, re, subprocess, sys, shutil, tempfile, pathlib
 
 SILNIK = pathlib.Path(__file__).resolve().parent.parent
 
-# Animowane emoji do naklejek, kart i planszy "emoji" (pole "emoji": nazwa z tej listy albo kod Noto, np. "1f525")
-EMOJI = {"dom": "1f3e0", "pieniadze": "1f4b8", "ogien": "1f525", "zachwyt": "1f929", "szok": "1f631", "mysli": "1f914",
-         "kciuk": "1f44d", "oklaski": "1f44f", "rakieta": "1f680", "wzrost": "1f4c8", "spadek": "1f4c9", "alarm": "1f6a8",
-         "serce": "2764_fe0f", "oczy": "1f440", "usmiech": "1f60a", "smiech": "1f602", "nie": "274c", "tak": "2705",
-         "impreza": "1f389", "glowa_wybucha": "1f92f", "grymas": "1f62c", "machanie": "1f44b", "w_dol": "1f447", "w_prawo": "1f449",
-         "iskry": "2728", "pomysl": "1f4a1", "autobus": "1f68c", "auto": "1f697", "umowa": "1f91d", "sto": "1f4af",
-         "uwaga": "26a0_fe0f", "zakochany": "1f60d", "ups": "1f605", "hurra": "1f64c", "sila": "1f4aa", "monokl": "1f9d0"}
+# Animowane emoji do naklejek, kart i planszy "emoji" (pole "emoji": nazwa z szablony/emoji.json albo kod Noto, np. "1f525")
+EMOJI = json.loads((SILNIK / "szablony" / "emoji.json").read_text(encoding="utf-8"))
 
 FPS = 30
 PRZEJSCIA = {  # nazwa w rolka.json -> efekt xfade w ffmpeg
