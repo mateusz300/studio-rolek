@@ -457,6 +457,18 @@ function panelCieciaSpaceru(l) {
   const m = R, d = m.dane;
   let uj = JSON.parse(JSON.stringify(d.ujecia || []));
   const PRZ = ["ciecie", "przenikanie", "karta", "karta_prawo", "whip", "kurtyna", "zoom", "kolo"];
+  // Selekcja (Prezentacja): co SR wybrał i co odrzucił, z powodem. Przywróć / wyrzuć jednym kliknięciem.
+  const selekcjaHTML = () => {
+    const S = d.selekcja; if (!S) return "";
+    const kafel = (k, wybrane) => `<div style="display:flex;flex-direction:column;gap:4px;width:92px">
+      <video src="/pliki/${m.id}/zrodlo/${esc((m.pliki.ujecia[k.nr - 1] || {}).podglad || "")}#t=${(k.od + k.do) / 2}" muted preload="metadata" style="width:92px;height:163px;object-fit:cover;border-radius:6px;background:#2E2C28;${wybrane ? "" : "opacity:.55"}"></video>
+      <span class="maly-tekst"><b>${k.nr}.</b> ${esc(k.nazwa || k.opis || "")}${k.ocena_tech != null ? ` · ${k.ocena_tech}/100` : ""}</span>
+      ${wybrane ? "" : `<span class="maly-tekst" style="color:#B3261E">${esc(k.powod || "")}</span>`}
+      <button class="btn maly" data-sel="${k.nr}" data-co="${wybrane ? "wyrzuc" : "przywroc"}">${wybrane ? "Wyrzuć" : "Przywróć"}</button></div>`;
+    return `<div class="karta panel"><b style="font-size:16px">Selekcja ujęć</b><p class="maly-tekst">SR ocenił każdy klip (stabilność, ostrość, światło), wybrał z niego najlepszy fragment i opisał kadr. Ujęcia z jednego pomieszczenia stoją obok siebie.</p>
+      <div class="wiersz" style="gap:10px;flex-wrap:wrap;align-items:flex-start">${S.wybrane.map(k => kafel(k, true)).join("")}</div>
+      ${S.odrzucone.length ? `<b style="margin-top:10px">Odrzucone (${S.odrzucone.length})</b><div class="wiersz" style="gap:10px;flex-wrap:wrap;align-items:flex-start">${S.odrzucone.map(k => kafel(k, false)).join("")}</div>` : ""}</div>`;
+  };
   const ujeciaHTML = () => `<div class="karta panel"><b style="font-size:16px">Ujęcia w kolejności</b><p class="maly-tekst">Od–do to fragment pliku w sekundach. Nazwa (np. Salon) pojawi się jako etykieta.</p>
     ${uj.map((u, i) => `<div class="element"><div class="wiersz"><video src="/pliki/${m.id}/zrodlo/${esc((m.pliki.ujecia[i] || {}).podglad || "")}#t=${u.od}" muted preload="metadata" style="width:54px;height:96px;object-fit:cover;border-radius:6px;background:#2E2C28"></video>
       <b>${i + 1}.</b>
@@ -471,7 +483,7 @@ function panelCieciaSpaceru(l) {
     l.innerHTML = m.styl === "prezentacja" ? `<div class="karta panel"><b style="font-size:16px">Rytm cięć</b>
     <p class="maly-tekst">${m.rytm ? `Muzyka: ${Math.round(m.rytm.bpm)} BPM, uderzenie co ${m.rytm.okres.toFixed(2).replace(".", ",")} s. Każde ujęcie trwa tyle samo uderzeń, a cięcie wypada na uderzeniu.` : "Brak muzyki: tnę równo co ok. 1,2 s. Wgraj muzykę w etapie Nagranie, a cięcia wpadną w jej rytm."} Bez lektora i napisów.</p>
     <div class="pigulki">${[["szybkie", "Szybkie (ok. 0,6 s)"], ["spokojne", "Spokojne (ok. 1,2 s)"], ["wolne", "Wolne (ok. 1,6 s)"]].map(([k, n]) => `<button type="button" data-tempo="${k}" class="${tempo === k ? "akt" : ""}">${n}</button>`).join("")}</div>
-    <p class="maly-tekst">Kolejność jak we wzorach: najładniejsze ujęcie na start, salon i kuchnia, detale co 2–3 ujęcia, sypialnia, łazienka, balkon, a na koniec dron albo widok.</p></div>` + ujeciaHTML() : `<div class="karta panel"><b style="font-size:16px">Tekst lektora</b>
+    <p class="maly-tekst">Kolejność jak we wzorach: najładniejsze ujęcie na start, salon i kuchnia, detale co 2–3 ujęcia, sypialnia, łazienka, balkon, a na koniec dron albo widok.</p></div>` + selekcjaHTML() + ujeciaHTML() : `<div class="karta panel"><b style="font-size:16px">Tekst lektora</b>
     <p class="maly-tekst">Szkic z danych oferty. Popraw go, przeczytaj i nagraj telefonem (wystarczy dyktafon). Potem wgraj plik lektora w etapie Nagranie albo tutaj.</p>
     <textarea id="lt" rows="6" class="pole" style="border:1px solid var(--linia2);border-radius:10px;padding:10px;font-size:15px;line-height:1.6">${esc(d.lektor_tekst || "")}</textarea>
     <div class="wiersz"><button class="btn maly" id="zlt">Zapisz tekst</button><span class="maly-tekst">${(d.lektor_tekst || "").split(/\s+/).filter(Boolean).length} słów (cel: 60–90 na 30 s)</span>
@@ -485,6 +497,7 @@ function panelCieciaSpaceru(l) {
     if (t.id === "zlt") { R = await akcja(m.id, { akcja: "zapisz_lektor_tekst", tekst: $("#lt").value }); toast("Tekst zapisany."); }
     if (t.id === "zuj") { R = await akcja(m.id, { akcja: "zapisz_ujecia", ujecia: uj }); toast("Ujęcia zapisane."); }
     if (t.dataset.gora) { const i = +t.dataset.gora; [uj[i - 1], uj[i]] = [uj[i], uj[i - 1]]; delete uj[0].przejscie; uj[i].przejscie ??= m.styl === "prezentacja" ? "ciecie" : "karta"; rys(); }
+    if (t.dataset.sel) { R = await akcja(m.id, { akcja: "selekcja", nr: +t.dataset.sel, co: t.dataset.co }); toast(t.dataset.co === "przywroc" ? "Ujęcie przywrócone." : "Ujęcie wyrzucone."); return panelCieciaSpaceru(l); }
     if (t.dataset.tempo) { R = await akcja(m.id, { akcja: "tempo_ciec", tempo: t.dataset.tempo }); toast("Ujęcia przeliczone w nowym tempie."); return panelCieciaSpaceru(l); }
     const u = t.closest("[data-up]");
     if (u) { const w = document.createElement("input"); w.type = "file"; w.accept = "audio/*,video/*"; w.onchange = async () => { await wgraj(m.id, "lektor", w.files[0], $("#postep")); await akcja(m.id, { akcja: "wroc", etap: "ciecie" }); R = await api(`/api/rolki/${m.id}`); rysujRolke(); }; w.click(); }

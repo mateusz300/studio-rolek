@@ -93,3 +93,8 @@ Wzór: 4 rolki premium od Mateusza (19.12.2026). Same ujęcia mieszkania, cięci
 - `skrypty/rytm.py muzyka.mp3 --json rytm.json`: tempo i pierwsze uderzenie (bez dodatkowych bibliotek). SR ustawia `dzwiek.muzyka_od` na pierwsze uderzenie, a ujęcia mają długość całkowitej liczby uderzeń (`plan.ujecia_prezentacji`, tempo szybkie/spokojne/wolne).
 - Plansze: `logo_lux` (nazwa marki + `marka.podpis`, wyłania się z rozmycia), `lokalizacja_lux` (`lewa`/`prawa`, `|` = nowa linia), `parametry_lux` (jedna linia liczb, tylko z oferty), `plansza_lux` (grafitowa plansza z logo, `linia: true` = rysowana linia).
 - Czcionka Michroma (OFL, szablony/fonty), kolory naturalne (kontrast 1.0, podniesione cienie), przejścia `ciecie`.
+
+## Selekcja ujęć (Prezentacja)
+
+`python skrypty/selekcja.py <folder> klip1.mp4 klip2.mp4 ... [--okno 2.0]`: w każdym klipie najlepszy fragment (ostrość z laplasjanu, szarpnięcia z korelacji fazowej, światło), ocena 0–100 i arkusze ponumerowanych kadrów (po 12) do opisu przez AI. Liczy na małym obrazie (270×480, 6 kl/s), 3 klipy naraz, wyniki w `pamiec.json` (każdy klip raz).
+SR (`selekcja_ujec`) daje arkusze modelowi (pomieszczenie, szeroki/detal/dron, ocena, powtórki), a `plan.kolejnosc_prezentacji` układa: najładniejsze wnętrze na start, pomieszczenia razem, detal co 2–3 ujęcia, dron na końcu. Odrzucone mają powód i da się je przywrócić w SR.

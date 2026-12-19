@@ -344,7 +344,8 @@ def krok_ciecie(rid):
         # prezentacja: bez lektora, ujęcia równe w takt muzyki
         zmien(rid, lambda m: m.update(rytm=rytm_muzyki(rid)))
         m = meta(rid)
-        uj = czytaj(f / "ujecia.json") or P.ujecia_prezentacji(m, m.get("rytm"))
+        wybor = selekcja_ujec(rid)
+        uj = czytaj(f / "ujecia.json") or P.ujecia_prezentacji(m, m.get("rytm"), wybor)
         zapisz_json(f / "ujecia.json", uj)
         zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
     else:
@@ -358,6 +359,43 @@ def krok_ciecie(rid):
         uj = czytaj(f / "ujecia.json") or P.ujecia_spaceru(m, slowa)
         zapisz_json(f / "ujecia.json", uj)
         zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, slowa)))
+
+
+def selekcja_ujec(rid, tylko_kolejnosc=False):
+    """Prezentacja: najlepszy fragment każdego klipu (silnik: skrypty/selekcja.py, na lekkich kopiach podglądowych),
+    opis kadrów przez AI (pomieszczenie, szeroki/detal/dron, ocena), potem kolejność: pomieszczenia razem, detal co 2–3 ujęcia."""
+    m = meta(rid); f = folder(rid); kat = f / "selekcja"
+    uj = m["pliki"]["ujecia"]
+    if not uj:
+        return None
+    if not tylko_kolejnosc or not (kat / "selekcja.json").exists():
+        pliki = [f / "zrodlo" / (u.get("podglad") if u.get("podglad") and (f / "zrodlo" / u["podglad"]).exists() else u["plik"]) for u in uj]
+        log(rid, f"Selekcja: oceniam {len(pliki)} klipów (stabilność, ostrość, światło)...")
+        uruchom(rid, [PYTHON, SILNIK / "skrypty" / "selekcja.py", kat, *pliki, "--okno", "2.0"], cwd=SILNIK)
+        sel = czytaj(kat / "selekcja.json")
+        opis = {}
+        if m["pliki"].get("ujecia") and polecenie_ai(m.get("firma", "claude")):
+            try:
+                ark = [f"selekcja/{a}" for a in sel["arkusze"]]
+                pr = P.PROMPT_SELEKCJA.format(pliki=", ".join(ark), numery=", ".join(str(k["nr"]) for k in sel["klipy"] if "od" in k),
+                                              pomieszczenia=", ".join(P.POMIESZCZENIA))
+                odp = zapytaj_claude(rid, pr, m.get("model"), m.get("firma", "claude"), m.get("effort"), obrazy=ark)
+                opis = {int(o["nr"]): o for o in wyciagnij_json(odp) if isinstance(o, dict) and "nr" in o}
+                log(rid, f"Selekcja: opisano {len(opis)} ujęć.")
+            except Exception as e:
+                log(rid, f"Selekcja: opis ujęć przez AI się nie udał ({str(e)[:200]}), układam bez pomieszczeń.")
+        for k in sel["klipy"]:
+            o = opis.get(k["nr"], {})
+            k.update({x: o[x] for x in ("pomieszczenie", "typ", "ladnosc", "duplikat_z", "opis") if x in o})
+        zapisz_json(kat / "selekcja.json", sel)
+    sel = czytaj(kat / "selekcja.json")
+    wybrane, odrzucone = P.kolejnosc_prezentacji(sel["klipy"], m.get("selekcja_reczna"))
+    NAZWY_P = {"lazienka": "Łazienka", "pokoj": "Pokój", "ogrod": "Ogród", "przedpokoj": "Przedpokój", "zewnatrz": "Na zewnątrz", "klatka": "Klatka"}
+    nazwa = lambda k: NAZWY_P.get(k.get("pomieszczenie"), (k.get("pomieszczenie") or "").capitalize()) + (" · detal" if k.get("typ") == "detal" else "")
+    wybor = [{"i": k["nr"] - 1, "od": k["od"], "do": k["do"], "nazwa": nazwa(k)} for k in wybrane]
+    zapisz_json(kat / "wybor.json", {"wybrane": [dict(k, nazwa=nazwa(k)) for k in wybrane], "odrzucone": [dict(k, nazwa=nazwa(k)) for k in odrzucone]})
+    log(rid, f"Selekcja: {len(wybrane)} ujęć w rolce, {len(odrzucone)} odrzuconych.")
+    return wybor
 
 
 def rytm_muzyki(rid):
@@ -616,7 +654,7 @@ def claude_dostepny():
     return any(polecenie_ai(f) for f in FIRMY)
 
 
-def zapytaj_claude(rid, polecenie, model, firma="claude", effort="medium"):
+def zapytaj_claude(rid, polecenie, model, firma="claude", effort="medium", obrazy=None):
     """Pyta wybrany model przez jego program w terminalu (Claude Code, Codex, Gemini CLI), na Twojej subskrypcji.
     Polecenie idzie przez standardowe wejście (długie transkrypcje nie mieszczą się w linii poleceń Windows)."""
     exe = polecenie_ai(firma)
@@ -630,6 +668,14 @@ def zapytaj_claude(rid, polecenie, model, firma="claude", effort="medium"):
                "-c", f"model_reasoning_effort={effort if effort in ('low', 'medium', 'high', 'xhigh') else 'high'}"] + (["-m", model] if model else []) + ["-"]
     else:
         cmd = [exe, "-p", "Wykonaj polecenie podane na wejściu.", "-o", "text"] + (["-m", model] if model else [])
+    if obrazy:  # obrazki (ścieżki względem folderu rolki): Claude czyta je narzędziem Read, Codex dostaje -i, Gemini @plik
+        if firma == "claude":
+            cmd += ["--allowedTools", "Read"]
+        elif firma == "gpt":
+            for o in obrazy:
+                cmd[2:2] = ["-i", str(f / o)]
+        else:
+            polecenie = " ".join("@" + o for o in obrazy) + "\n" + polecenie
     log(rid, f"{FIRMY[firma]['nazwa']} {model or ''}: " + polecenie[:140].replace("\n", " ") + "...")
     r = subprocess.run(cmd, input=polecenie, cwd=f, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800, **UKRYJ)
     if r.returncode:
@@ -998,6 +1044,7 @@ def pelna(rid):
         "kontrola": "wynik/rolka_kontrola.jpg" if (f / "wynik" / "rolka_kontrola.jpg").exists() else None,
         "wersje": sorted(p.name for p in (f / "wynik").glob("rolka_v*.mp4")) if (f / "wynik").exists() else [],
         "okladki": (czytaj(f / "wynik" / "okladki" / "okladki.json") or {}).get("okladki", []),
+        "selekcja": czytaj(f / "selekcja" / "wybor.json"),
     }
     m["ai"] = {k: bool(polecenie_ai(k)) for k in FIRMY}
     m["sek_renderu_na_sek"] = tempo_renderu()
@@ -1094,10 +1141,19 @@ def akcja(rid, d):
             except Exception as e:
                 log(rid, f"Okładki się nie udały: {e}")
         threading.Thread(target=praca, daemon=True).start()
-    elif a == "tempo_ciec":  # prezentacja: szybkie / spokojne / wolne cięcia, przelicza ujęcia w takt
-        zmien(rid, lambda m: m.update(tempo_ciec=d["tempo"]))
+    elif a in ("tempo_ciec", "selekcja"):  # prezentacja: tempo cięć albo ręczna zmiana selekcji (przywróć / wyrzuć ujęcie)
+        if a == "tempo_ciec":
+            zmien(rid, lambda m: m.update(tempo_ciec=d["tempo"]))
+        else:
+            def fn(m):
+                r = m.setdefault("selekcja_reczna", {"wymuszone": [], "wyrzucone": []}); nr = int(d["nr"])
+                for k in ("wymuszone", "wyrzucone"):
+                    if nr in r[k]: r[k].remove(nr)
+                r["wymuszone" if d["co"] == "przywroc" else "wyrzucone"].append(nr)
+            zmien(rid, fn)
         m = meta(rid)
-        uj = P.ujecia_prezentacji(m, m.get("rytm"))
+        wybor = selekcja_ujec(rid, tylko_kolejnosc=True) if (folder(rid) / "selekcja" / "selekcja.json").exists() else None
+        uj = P.ujecia_prezentacji(m, m.get("rytm"), wybor)
         zapisz_json(folder(rid) / "ujecia.json", uj)
         zmien(rid, lambda m: m["etapy"]["ciecie"].update(statystyki=P.statystyki_spaceru(uj, None)))
     elif a == "wybierz_okladke":
