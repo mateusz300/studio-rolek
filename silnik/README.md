@@ -52,6 +52,8 @@ Przejścia między ujęciami (`przejscie`): `ciecie`, `przenikanie`, `karta`, `k
 
 Ikony Lucide w naklejkach, kartach i etykietach same się rysują przy wejściu. Zamiast ikony możesz dać animowane emoji: pole `"emoji": "ogien"` (naklejka, karta_info, etykieta) albo osobna plansza `{"typ": "emoji", "emoji": "spadek", "x": 700, "top": 300, "rozmiar": 260}`. Nazwy: lista EMOJI w `skrypty/montuj.py`. Animacje to Noto Animated Emoji od Google (licencja CC BY 4.0), pobierane raz z fonts.gstatic.com do `szablony/animacje/`.
 
+Własne animacje nieruchomości i budowy (SVG w kolorach marki, `szablony/animacje_nieruchomosci.js`): pole `"animacja"` w naklejce/karcie_info albo plansza `{"typ": "animacja", "animacja": "klucz"}`. Dostępne: klucz, kalendarz, rzut, dom_buduje, dzwig, metraz, lokalizacja, podpis_umowy, drzwi, wykres_cen, sprzedane, kredyt, slonce_w_oknie, szukam_domu, przeprowadzka_karton.
+
 ## Scena „mapa z lokalizacją”
 
 `node skrypty/mapa.mjs mapa.json mapa.mp4` (podgląd: `--podglad 1,4,5.9`). Przelot kamery nad miastem, pinezka mieszkania, linie do 3–4 miejsc w okolicy z kartami „metro 4 min”. Wzór: `przyklady/mapa_przyklad.json` (pola: srodek, start, tytul, nad, punkty[{nazwa, czas, ikona, pozycja}], styl jasny/ciemny/kolorowy, dlugosc, zoom_od, zoom_do, pochylenie, obrot). Kolory z `marka/marka.json`. Mapa z OpenFreeMap (dane OpenStreetMap, wolno komercyjnie, atrybucja w rogu), render potrzebuje internetu. Gotowy MP4 wstaw do rolki jako wstawkę `"tryb": "pelny"`. Pinezka tylko na rejon lub ulicę, nigdy na dokładny adres.

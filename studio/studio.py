@@ -745,7 +745,7 @@ class H(BaseHTTPRequestHandler):
             if not SILNIK:
                 return self._json({"blad": "brak silnika"}, 404)
             reszta = sc[len("/silnik/szablony/"):]
-            return self._plik(bezpiecznie(SILNIK / "szablony", reszta), cache=not reszta.endswith(".html"))
+            return self._plik(bezpiecznie(SILNIK / "szablony", reszta), cache=not reszta.endswith((".html", ".js")))
         if sc.startswith(("/silnik/node_modules/lottie-web/", "/silnik/node_modules/maplibre-gl/")):  # biblioteki animacji i map dla podglądu
             if not SILNIK:
                 return self._json({"blad": "brak silnika"}, 404)

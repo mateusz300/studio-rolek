@@ -139,6 +139,7 @@
   .emoji { left: 700px; top: 300px; width: 260px; height: 260px; filter: drop-shadow(0 20px 40px rgba(0,0,0,.35)); }
   .lot { width: 100%; height: 100%; }
   .naklejka .kolo .lot { width: 150px; height: 150px; }
+  .naklejka .kolo.anim { background: #fff; }  /* animacje w kolorze akcentu potrzebują jasnego tła */
   .karta_info .ik2.zlot { background: none; width: 120px; height: 120px; }
   .karta_info { left: 120px; top: 520px; background: #FBF8F3; color: #1C1C1A; border-radius: 30px; padding: 30px 38px 32px; box-shadow: 0 30px 70px rgba(0,0,0,.35); max-width: 640px; display: flex; gap: 26px; align-items: center; }
   .karta_info .ik2 { flex: none; width: 92px; height: 92px; border-radius: 22px; background: var(--akcent); color: var(--ciemny); display: grid; place-items: center; }
@@ -162,6 +163,7 @@
 <body>
 <div id="scena"></div>
 <script src="../node_modules/lottie-web/build/player/lottie_svg.min.js"></script>
+<script src="animacje_nieruchomosci.js"></script>
 <script>
 /*
   Silnik nakładek. Strona dostaje oś czasu (window.OS_CZASU) i rysuje stan dla dowolnej chwili t
@@ -311,13 +313,15 @@ const TYPY = {
     if (el.x != null) d.style.left = el.x + "px";
     d.innerHTML = `<div class="kolo">${el.ikona_svg || ""}</div>` + (el.tekst ? `<div class="tx">${akcenty(el.tekst)}</div>` : "");
     const kolo = d.querySelector(".kolo"), tx = d.querySelector(".tx");
-    const lot = el.lottie ? lottieW(kolo, el.lottie) : null, ik = lot ? null : rysowanaIkona(kolo), M = miejsce(el, d);
+    const anim = el.animacja && window.ANIMACJE && ANIMACJE[el.animacja];
+    if (anim) { kolo.innerHTML = '<div class="lot"></div>'; kolo.classList.add("anim"); }
+    const lot = !anim && el.lottie ? lottieW(kolo, el.lottie) : null, ik = lot || anim ? null : rysowanaIkona(kolo), M = miejsce(el, d);
     return { d, rysuj(t) {
       const s = wejscie(el, t, 0.35, 0.3);
       d.style.opacity = s.widoczny ? s.pOut : 0;
       if (!s.widoczny) return;
       d.style.transform = `translateX(${(1 - easeOut((t - el.od) / 0.45)) * M.kier * 360}px) scale(${M.skala})`;
-      if (lot) lot(t - el.od); else ik(easeOut((t - el.od - 0.15) / 0.6));
+      if (anim) rysujAnimacje(kolo.firstChild, el.animacja, t - el.od, el); else if (lot) lot(t - el.od); else ik(easeOut((t - el.od - 0.15) / 0.6));
       const p = easeBack((t - el.od) / 0.45);
       const kol = Math.sin((t - el.od) * 2.2) * 3;
       kolo.style.transform = `scale(${p * (1 - (1 - s.pOut) * 0.4)}) rotate(${(1 - p) * -40 + kol}deg)`;
@@ -352,17 +356,33 @@ const TYPY = {
       d.style.transform = `translateX(${(1 - p) * M.kier * 300}px) scale(${M.skala * p * (1 - (1 - s.pOut) * 0.5)}) rotate(${(1 - p) * -25 + Math.sin((t - el.od) * 2) * 4}deg)`;
     } };
   },
+  animacja(el) {  // samodzielna animacja z animacje_nieruchomosci.js: {"typ": "animacja", "animacja": "klucz", "miejsce": "gora_prawo", "rozmiar": 280}
+    const d = document.createElement("div");
+    d.className = "el emoji";
+    if (el.x != null) d.style.left = el.x + "px";
+    if (el.rozmiar) { d.style.width = d.style.height = el.rozmiar + "px"; }
+    const M = miejsce(el, d);
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.3, 0.3);
+      d.style.opacity = s.widoczny ? s.pOut : 0;
+      if (!s.widoczny) return;
+      rysujAnimacje(d, el.animacja, t - el.od, el);
+      const p = easeBack((t - el.od) / 0.4);
+      d.style.transform = `translateX(${(1 - p) * M.kier * 300}px) scale(${M.skala * (0.6 + 0.4 * p) * (1 - (1 - s.pOut) * 0.4)})`;
+    } };
+  },
   karta_info(el) {
     const d = document.createElement("div");
     d.className = "el karta_info";
     if (el.x != null) d.style.left = el.x + "px";
-    d.innerHTML = (el.lottie ? `<div class="ik2 zlot"></div>` : el.ikona_svg ? `<div class="ik2">${el.ikona_svg}</div>` : "") + `<div><div class="t1">${akcenty(el.tytul)}</div>${el.opis ? `<div class="t2">${esc(el.opis)}</div>` : ""}</div>`;
-    const ikk = d.querySelector(".ik2"), lot = el.lottie ? lottieW(ikk, el.lottie) : null, ik = lot ? null : rysowanaIkona(ikk), M = miejsce(el, d);
+    d.innerHTML = (el.animacja || el.lottie ? `<div class="ik2 zlot"></div>` : el.ikona_svg ? `<div class="ik2">${el.ikona_svg}</div>` : "") + `<div><div class="t1">${akcenty(el.tytul)}</div>${el.opis ? `<div class="t2">${esc(el.opis)}</div>` : ""}</div>`;
+    const ikk = d.querySelector(".ik2"), anim = el.animacja && window.ANIMACJE && ANIMACJE[el.animacja];
+    const lot = !anim && el.lottie ? lottieW(ikk, el.lottie) : null, ik = lot || anim ? null : rysowanaIkona(ikk), M = miejsce(el, d);
     return { d, rysuj(t) {
       const s = wejscie(el, t, 0.4, 0.3);
       d.style.opacity = s.widoczny ? s.pOut : 0;
       if (!s.widoczny) return;
-      if (lot) lot(t - el.od); else ik(easeOut((t - el.od - 0.2) / 0.6));
+      if (anim) rysujAnimacje(ikk, el.animacja, t - el.od, el); else if (lot) lot(t - el.od); else ik(easeOut((t - el.od - 0.2) / 0.6));
       const p = easeBack((t - el.od) / 0.5);
       const unos = Math.sin((t - el.od) * 1.6) * 6;
       d.style.transform = `translateX(${(1 - p) * M.kier * 300}px) translateY(${(1 - p) * (M.kier ? 0 : 160) + unos}px) rotate(${(el.obrot ?? -4) * p + (1 - p) * 12}deg) scale(${(0.8 + 0.2 * p) * M.skala})`;

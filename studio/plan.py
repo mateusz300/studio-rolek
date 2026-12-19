@@ -164,6 +164,21 @@ EMOJI_SLOWA = [(r"spad|tani|obniż|obniz|kryzys|bańk|bank", "spadek"), (r"rośn
                (r"sąsiad|sasiad", "brew"), (r"czas|długo|dlugo|czeka", "slimak"), (r"cel\b|plan", "cel")]
 
 
+# Słowo -> własna animacja „nieruchomości i budowa” (silnik/szablony/animacje_nieruchomosci.js). Ma pierwszeństwo przed emoji.
+ANIM_SLOWA = [(r"sprzedan|zarezerw", "sprzedane"), (r"kredyt|procent|oprocent|odset|\brat", "kredyt"), (r"umow|notariusz|akt\b|podpis", "podpis_umowy"),
+              (r"klucz|odbiór|odbior", "klucz"), (r"przeprowadz|wprowadz", "przeprowadzka_karton"), (r"metr|m2|m²|powierzch", "metraz"),
+              (r"rozkład|rozklad|układ|uklad|pokoj|pokój|rzut", "rzut"), (r"dźwig|dzwig|stan surow|plac budowy", "dzwig"),
+              (r"budow|deweloper|inwestycj|osiedl", "dom_buduje"), (r"lokaliz|okolic|dzielnic|blisko|dojazd", "lokalizacja"),
+              (r"termin|kalendarz|tydzień|tydzien|miesiąc|miesiac|dni\b", "kalendarz"), (r"słoneczn|slonecz|nasłonecz|naslonecz|widok", "slonce_w_oknie"),
+              (r"szuka|wyszuk|okazj", "szukam_domu"), (r"drzwi|wejści|wejsci|zaprasz", "drzwi"),
+              (r"cen|wartoś|wartos|wzrost|zysk|spad|tanie", "wykres_cen")]
+
+
+def animacja(t):
+    t = (t or "").lower()
+    return next((a for wz, a in ANIM_SLOWA if re.search(wz, t)), None)
+
+
 def emoji(t):
     t = (t or "").lower()
     return next((e for wz, e in EMOJI_SLOWA if re.search(wz, t)), None)
@@ -290,9 +305,12 @@ def plan_ekranow(m, uj, slowa):
                 slowa_kl.append(t_)
                 # bez x/top: silnik sam rozkłada naklejki nad głową (lewo, prawo, środek), co druga z animowanym emoji
                 frazy = tekst_fraz(slowa, f)
-                em = emoji(t_) or (emoji(frazy) if len(elementy) % 2 == 0 else None)
-                elementy.append(el(typ="naklejka", od=z(dl["od"]), do=z(min(slowa[f[-1]]["do"] + 0.3, dl["od"] + 2.4)), tekst=t_,
-                                   **({"emoji": em} if em else {"ikona": ikona(t_)})))
+                an = animacja(t_) or animacja(frazy)
+                em = None if an else (emoji(t_) or (emoji(frazy) if len(elementy) % 2 == 0 else None))
+                extra = {"animacja": an} if an else {"emoji": em} if em else {"ikona": ikona(t_)}
+                if an == "wykres_cen" and re.search(r"spad|tani|obniż|obniz", frazy.lower()):
+                    extra["w_dol"] = True
+                elementy.append(el(typ="naklejka", od=z(dl["od"]), do=z(min(slowa[f[-1]]["do"] + 0.3, dl["od"] + 2.4)), tekst=t_, **extra))
             nazwa, opis, dla = f"Scena {k + 2}", "Naklejki z kluczowymi słowami („" + "”, „".join(slowa_kl[:4]) + "”) w chwili, gdy je mówisz.", "Coś zmienia się na ekranie co 1,5–3 s."
         sceny.append({"nazwa": nazwa, "od": z(a), "do": z(b), "lektor": t, "ekran": opis, "dlaczego": dla, "kadr": "przybliżenie co cięcie", "elementy": elementy})
     # CTA
@@ -436,6 +454,9 @@ naklejka(tekst,ikona,x,top), karta_info(tytul,opis,ikona,top,obrot), wyszukiwark
 slowo(tekst,podpis), pasek_postepu, emoji(emoji,x,top,rozmiar: samo animowane emoji).
 Animacje: naklejka, karta_info i etykieta mogą mieć pole "emoji" zamiast "ikona" (animowane emoji, żywsze niż ikona; ikony Lucide też same się rysują).
 Emoji: tylko nazwy z listy „Dostępne emoji” na końcu zasad (jest ich ponad 150: dom, pieniadze, wzrost, spadek, umowa, podpis, klodka, lupa, przeprowadzka, slonce, kawa, szampan, puchar, zachwyt, szok, mysli, nie, tak, uwaga...).
+Własne animacje nieruchomości (pole "animacja" zamiast "emoji"/"ikona" w naklejce i karcie_info, albo plansza typ "animacja"):
+klucz, kalendarz (od_dnia, dzien), rzut, dom_buduje, dzwig, metraz (metraz: liczba), lokalizacja, podpis_umowy, drzwi, wykres_cen (w_dol: true gdy ceny spadają),
+sprzedane (tekst_pieczatki), kredyt, slonce_w_oknie, szukam_domu, przeprowadzka_karton. Przy tematach nieruchomości i budowy wybieraj je przed emoji.
 Dobieraj emoji do sensu zdania (np. „ceny spadną” -> spadek, „to mit” -> nie). Nie więcej niż jedno animowane emoji naraz w kadrze. Czasy: "z12.5" = sekunda nagrania źródłowego, "u3+0.2" = po wejściu 3. ujęcia, "koniec-2".
 Ikony (Lucide): sun, train-front, bus, paint-roller, car, school, trees, volume-x, eye, house, bath, bed, sofa, banknote, shield-check,
 map-pin, check, trash-2, compass, construction, building, building-2, handshake, megaphone, file-text, key, ruler, wallet, percent.
