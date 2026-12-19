@@ -85,8 +85,8 @@ def kara_ruchu(w, vmax, kier):
             k += 0.5  # kamera hamuje (albo staje) w trakcie ujęcia
         elif proj.max() > 0.15 * vmax and proj.min() < -0.1 * vmax:
             k += 0.5  # kamera zawraca w trakcie ujęcia
-        elif spd.max() < 0.2 * vmax:
-            k += 0.3  # sam postój w klipie, który jest przejazdem
+        elif float(np.mean(spd)) < 0.3 * vmax:
+            k += 0.3  # głównie postój w klipie, który jest przejazdem
     return k
 
 
@@ -146,7 +146,7 @@ def ocen_klip(plik, okno):
             wynik = {"a": a, "L": L, "ostrosc": o_, "szarpanie": st, "predkosc": pr, "jasnosc": sw, "przepalenia": pz,
                      "szarp_max": float(np.max(szarp[s][1:])) if L > 1 else 0.0, "drgania": dr, "drgania_max": dr_max, "kara_ruchu": kr}
             # ocena okna (porównujemy okna w obrębie klipu; skala ostrości jest względna)
-            wynik["_s"] = np.log1p(o_) - 0.35 * st - 0.04 * max(0, pr - 6) - 3 * pz - 2 * abs(sw - 0.5) ** 2 + (0.15 if a >= FPS_A * 0.4 else 0) \
+            wynik["_s"] = np.log1p(o_) - 0.35 * st - 0.04 * max(0, pr - 6) - 3 * pz - 2 * abs(sw - 0.5) ** 2 \
                 - kr - 0.15 * dr - 0.05 * max(0, dr_max - 8) - (1.0 if dr > 3.8 or dr_max > 15 else 0)  # drgania ręki: spokojny fragment
             if najl is None or wynik["_s"] > najl["_s"]:
                 najl = wynik
@@ -231,7 +231,7 @@ def main():
     from concurrent.futures import ThreadPoolExecutor  # 3 klipy naraz: ffmpeg i OpenCV pracują poza GIL
 
     def jeden(p):
-        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v8"
+        klucz = f"{p.name}|{p.stat().st_size}|{okno}|v9"
         return klucz, (pamiec.get(klucz) or ocen_klip(p, okno))
     with ThreadPoolExecutor(3) as ex:
         for i, (p, (klucz, w)) in enumerate(zip(pliki, ex.map(jeden, pliki)), 1):
