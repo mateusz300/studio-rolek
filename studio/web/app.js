@@ -469,6 +469,39 @@ function panelCieciaSpaceru(l) {
       <div class="wiersz" style="gap:10px;flex-wrap:wrap;align-items:flex-start">${S.wybrane.map(k => kafel(k, true)).join("")}</div>
       ${S.odrzucone.length ? `<b style="margin-top:10px">Odrzucone (${S.odrzucone.length})</b><div class="wiersz" style="gap:10px;flex-wrap:wrap;align-items:flex-start">${S.odrzucone.map(k => kafel(k, false)).join("")}</div>` : ""}</div>`;
   };
+  // Podgląd cięcia: ujęcia po kolei (lekkie kopie) z muzyką albo lektorem, bez renderu
+  const podgladCieciaHTML = () => `<div class="karta panel"><div class="panel-nag"><b style="font-size:16px">Podgląd cięcia</b><span class="maly-tekst">Ujęcia po kolei z ${m.styl === "prezentacja" ? "muzyką (cięcia w takt)" : "lektorem i muzyką"}. Bez napisów i przejść, to zobaczysz w podglądzie po planie.</span></div>
+    <div class="wiersz" style="align-items:flex-start"><div><div class="ekran" id="ekc">${uj.map((u, i) => `<video data-k="${i}" src="/pliki/${m.id}/zrodlo/${esc((m.pliki.ujecia.find(x => "zrodlo/" + x.plik === u.plik) || {}).podglad || "")}" preload="auto" muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:${i ? 0 : 1}"></video>`).join("")}</div>
+    <div class="sterowanie" style="margin-top:8px;width:324px"><button class="btn maly" id="grajc">▶ Graj</button><span id="tcc">0:00,0</span><span class="maly-tekst" id="ujc"></span></div></div></div></div>`;
+  const PC = { raf: null, t0: 0, gra: false, audio: [] };
+  const zatrzymajC = () => { PC.gra = false; if (PC.raf) cancelAnimationFrame(PC.raf); PC.audio.forEach(a => a.pause()); document.querySelectorAll("#ekc video").forEach(v => v.pause()); const b = document.getElementById("grajc"); if (b) b.textContent = "▶ Graj"; };
+  const grajC = () => {
+    if (PC.gra) return zatrzymajC();
+    const vids = [...document.querySelectorAll("#ekc video")]; if (!vids.length) return;
+    const starty = []; let s = 0; uj.forEach(u => { starty.push(s); s += Math.max(0.1, (u.do - u.od)) + (u.stopklatka || 0); }); const L = s;
+    PC.audio = [];
+    if (m.pliki.muzyka) { const a = new Audio(`/pliki/${m.id}/zrodlo/${encodeURIComponent(m.pliki.muzyka)}`); a._od = m.styl === "prezentacja" ? (m.rytm?.pierwsze || 0) : 0; a._opozn = 0; a.volume = m.styl === "prezentacja" ? 1 : 0.35; PC.audio.push(a); }
+    if (m.pliki.lektor && m.styl !== "prezentacja") { const a = new Audio(`/pliki/${m.id}/zrodlo/${encodeURIComponent(m.pliki.lektor)}`); a._od = 0; a._opozn = 0.3; PC.audio.push(a); }
+    PC.gra = true; document.getElementById("grajc").textContent = "⏸ Stop"; PC.t0 = performance.now(); let akt = -1;
+    PC.audio.forEach(a => { a.currentTime = a._od; if (!a._opozn) a.play().catch(() => {}); });
+    const krok = () => {
+      if (!PC.gra) return;
+      const t = (performance.now() - PC.t0) / 1000;
+      if (t >= L) { zatrzymajC(); return; }
+      PC.audio.forEach(a => { if (a._opozn && !a._start && t >= a._opozn) { a._start = 1; a.play().catch(() => {}); } });
+      let k = starty.length - 1; while (k > 0 && starty[k] > t) k--;
+      if (k !== akt) {
+        vids.forEach((v, i) => { v.style.opacity = i === k ? 1 : 0; if (i !== k) v.pause(); });
+        const v = vids[k]; v.currentTime = uj[k].od + (t - starty[k]); v.play().catch(() => {}); akt = k;
+        if (vids[k + 1]) vids[k + 1].currentTime = uj[k + 1].od;  // następne ujęcie gotowe na swoim początku
+        document.getElementById("ujc").textContent = `ujęcie ${k + 1}/${uj.length}${uj[k].nazwa ? " · " + uj[k].nazwa : ""}`;
+      }
+      const v = vids[k]; if (v.currentTime >= uj[k].do - 0.02) v.pause();  // stopklatka na końcu
+      document.getElementById("tcc").textContent = czas(t);
+      PC.raf = requestAnimationFrame(krok);
+    };
+    PC.raf = requestAnimationFrame(krok);
+  };
   const ujeciaHTML = () => `<div class="karta panel"><b style="font-size:16px">Ujęcia w kolejności</b><p class="maly-tekst">Od–do to fragment pliku w sekundach. Nazwa (np. Salon) pojawi się jako etykieta.</p>
     ${uj.map((u, i) => `<div class="element"><div class="wiersz"><video src="/pliki/${m.id}/zrodlo/${esc((m.pliki.ujecia[i] || {}).podglad || "")}#t=${u.od}" muted preload="metadata" style="width:54px;height:96px;object-fit:cover;border-radius:6px;background:#2E2C28"></video>
       <b>${i + 1}.</b>
@@ -483,17 +516,19 @@ function panelCieciaSpaceru(l) {
     l.innerHTML = m.styl === "prezentacja" ? `<div class="karta panel"><b style="font-size:16px">Rytm cięć</b>
     <p class="maly-tekst">${m.rytm ? `Muzyka: ${Math.round(m.rytm.bpm)} BPM, uderzenie co ${m.rytm.okres.toFixed(2).replace(".", ",")} s. Każde ujęcie trwa tyle samo uderzeń, a cięcie wypada na uderzeniu.` : "Brak muzyki: tnę równo co ok. 1,2 s. Wgraj muzykę w etapie Nagranie, a cięcia wpadną w jej rytm."} Bez lektora i napisów.</p>
     <div class="pigulki">${[["szybkie", "Szybkie (ok. 0,6 s)"], ["spokojne", "Spokojne (ok. 1,2 s)"], ["wolne", "Wolne (ok. 1,6 s)"]].map(([k, n]) => `<button type="button" data-tempo="${k}" class="${tempo === k ? "akt" : ""}">${n}</button>`).join("")}</div>
-    <p class="maly-tekst">Kolejność jak we wzorach: najładniejsze ujęcie na start, salon i kuchnia, detale co 2–3 ujęcia, sypialnia, łazienka, balkon, a na koniec dron albo widok.</p></div>` + selekcjaHTML() + ujeciaHTML() : `<div class="karta panel"><b style="font-size:16px">Tekst lektora</b>
+    <p class="maly-tekst">Kolejność jak we wzorach: najładniejsze ujęcie na start, salon i kuchnia, detale co 2–3 ujęcia, sypialnia, łazienka, balkon, a na koniec dron albo widok.</p></div>` + podgladCieciaHTML() + selekcjaHTML() + ujeciaHTML() : `<div class="karta panel"><b style="font-size:16px">Tekst lektora</b>
     <p class="maly-tekst">Szkic z danych oferty. Popraw go, przeczytaj i nagraj telefonem (wystarczy dyktafon). Potem wgraj plik lektora w etapie Nagranie albo tutaj.</p>
     <textarea id="lt" rows="6" class="pole" style="border:1px solid var(--linia2);border-radius:10px;padding:10px;font-size:15px;line-height:1.6">${esc(d.lektor_tekst || "")}</textarea>
     <div class="wiersz"><button class="btn maly" id="zlt">Zapisz tekst</button><span class="maly-tekst">${(d.lektor_tekst || "").split(/\s+/).filter(Boolean).length} słów (cel: 60–90 na 30 s)</span>
     <div class="upload" data-up="lektor" style="flex:1;padding:10px">${m.pliki.lektor ? "✓ Lektor: " + esc(m.pliki.lektor) + " (podmień)" : "<b>Wgraj nagranie lektora</b>"}</div></div><div id="postep"></div></div>
-    ${ujeciaHTML()}`;
+    ${podgladCieciaHTML()}${ujeciaHTML()}`;
   };
   rys();
-  l.oninput = e => { const t = e.target; if (t.dataset.k) uj[+t.dataset.i][t.dataset.k] = t.type === "number" ? +t.value : t.value; };
+  l.oninput = e => { const t = e.target; if (t.dataset.k && t.dataset.i != null) uj[+t.dataset.i][t.dataset.k] = t.type === "number" ? +t.value : t.value; };
   l.onclick = async e => {
     const t = e.target;
+    if (t.id === "grajc") return grajC();
+    if (t.dataset.sel || t.dataset.tempo || t.id === "zuj" || t.dataset.gora) zatrzymajC();
     if (t.id === "zlt") { R = await akcja(m.id, { akcja: "zapisz_lektor_tekst", tekst: $("#lt").value }); toast("Tekst zapisany."); }
     if (t.id === "zuj") { R = await akcja(m.id, { akcja: "zapisz_ujecia", ujecia: uj }); toast("Ujęcia zapisane."); }
     if (t.dataset.gora) { const i = +t.dataset.gora; [uj[i - 1], uj[i]] = [uj[i], uj[i - 1]]; delete uj[0].przejscie; uj[i].przejscie ??= m.styl === "prezentacja" ? "ciecie" : "karta"; rys(); }
