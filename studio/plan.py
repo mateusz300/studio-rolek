@@ -199,28 +199,30 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=16):
     po_nr = {k["nr"]: k for k in klipy}
     # powtórki: grupy prawie identycznych klipów (po obrazie z selekcja.py + wskazania AI). Z każdej grupy zostaje JEDNO,
     # najlepsze ujęcie (albo to, które przywróciłeś ręcznie). Wcześniej flaga AI potrafiła wyrzucić lepsze, a zostawić duplikat.
-    rodzic = {k["nr"]: k["nr"] for k in klipy}
+    # Grupowanie „każdy z każdym” (nie łańcuchem): klip dołącza do grupy tylko, gdy jest podobny do WSZYSTKICH jej członków.
+    # Szeroki z detalem tego samego miejsca łączymy dopiero przy prawie pełnej zgodności (0,93), żeby nie gubić dobrych detali.
+    pod = {}
+    z = [k for k in klipy if k.get("podpis") and "od" in k and k["nr"] not in wyrzuc]
+    for i in range(len(z)):
+        for j in range(i + 1, len(z)):
+            pod[(z[i]["nr"], z[j]["nr"])] = pod[(z[j]["nr"], z[i]["nr"])] = podobienstwo(z[i]["podpis"], z[j]["podpis"])
 
-    def szef(x):
-        while rodzic[x] != x:
-            rodzic[x] = rodzic[rodzic[x]]; x = rodzic[x]
-        return x
-    for a_, b_, _ in powtorki(klipy):
-        rodzic[szef(a_)] = szef(b_)
-    for k in klipy:
-        if k.get("duplikat_z") in po_nr:
-            rodzic[szef(k["nr"])] = szef(k["duplikat_z"])
-    grupy_p = {}
-    for k in klipy:
-        if "od" in k and k["nr"] not in wyrzuc:
-            grupy_p.setdefault(szef(k["nr"]), []).append(k)
-    for g in grupy_p.values():
-        if len(g) < 2:
-            continue
-        najl = max(g, key=lambda k: (k["nr"] in wymus, k["wynik"]))
-        for k in g:
-            if k is not najl:
-                k["_powtorka_z"] = najl["nr"]
+    def ta_sama(x, y):
+        if (x.get("duplikat_z") == y["nr"] or y.get("duplikat_z") == x["nr"]) and x.get("typ") == y.get("typ"):
+            return True
+        prog = PROG_POWTORKI if (x.get("typ") == "detal") == (y.get("typ") == "detal") else 0.93
+        return pod.get((x["nr"], y["nr"]), 0) >= prog
+    grupy_p = []
+    for k in sorted([k for k in klipy if "od" in k and k["nr"] not in wyrzuc], key=lambda k: (k["nr"] not in wymus, -k["wynik"])):
+        for g in grupy_p:  # najlepsze idą pierwsze, więc pierwszy członek grupy to jej najlepsze ujęcie
+            if all(ta_sama(k, c) for c in g):
+                g.append(k); break
+        else:
+            grupy_p.append([k])
+    for g in grupy_p:
+        for k in g[1:]:
+            if k["nr"] not in wymus:
+                k["_powtorka_z"] = g[0]["nr"]
     for k in klipy:
         powod = None
         if k["nr"] in wyrzuc: powod = "wyrzucone przez Ciebie"
@@ -232,16 +234,25 @@ def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=16):
         elif k.get("typ") == "detal" and (k.get("ocena_tech") or 50) < 45: powod = "detal: " + ", ".join(k.get("uwagi") or ["słaba jakość"])
         (odrzucone.append(dict(k, powod=powod)) if powod else wybrane.append(k))
     # najwyżej 3 ujęcia z jednego pomieszczenia (salon 4): kolejne kadry tego samego wnętrza nudzą
+    # Wyjątek: kadr zupełnie inny niż już wybrane z tej etykiety (np. druga łazienka) wchodzi ponad limit.
+    # Trzeci szeroki z jednego pomieszczenia tylko, gdy wyraźnie inny niż dwa poprzednie (podobieństwo < 0,75).
     limit_p = lambda p: 4 if p in ("salon", "dron") else 3
-    ile_p = {}
+    ile_p, juz = {}, {}
+    sim = lambda x, y: pod.get((x["nr"], y["nr"]), 0)
     for k in sorted(wybrane, key=lambda k: (k["nr"] not in wymus, -k["wynik"])):
         p = k.get("pomieszczenie")
         if not p or p == "inne":
             continue
-        ile_p[p] = ile_p.get(p, 0) + 1
-        if ile_p[p] > limit_p(p) and k["nr"] not in wymus:
+        inne_juz = juz.setdefault(p, [])
+        szer_juz = [x for x in inne_juz if x.get("typ") != "detal"]
+        osobne = inne_juz and max(sim(k, x) for x in inne_juz) < 0.65
+        za_duzo = (ile_p.get(p, 0) >= limit_p(p) and not (osobne and ile_p.get(p, 0) < 5)) or \
+                  (k.get("typ") != "detal" and len(szer_juz) >= 2 and max(sim(k, x) for x in szer_juz) >= 0.75)
+        if za_duzo and k["nr"] not in wymus:
             k["_za_duzo"] = True
-    odrzucone += [dict(k, powod="już są 3 lepsze ujęcia tego pomieszczenia") for k in wybrane if k.get("_za_duzo")]
+            continue
+        ile_p[p] = ile_p.get(p, 0) + 1; inne_juz.append(k)
+    odrzucone += [dict(k, powod="z tego pomieszczenia są już lepsze, podobne ujęcia") for k in wybrane if k.get("_za_duzo")]
     wybrane = [k for k in wybrane if not k.get("_za_duzo")]
     if len(wybrane) > max_ujec:  # rolka ok. 20–30 s, ok. 14–16 ujęć
         wybrane.sort(key=lambda k: -k["wynik"])
