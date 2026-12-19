@@ -147,7 +147,7 @@ FPS = 30
 
 # Kolejność pomieszczeń jak we wzorach premium. Ujęcia jednego pomieszczenia zawsze obok siebie (zasada Mateusza, 19.12).
 POMIESZCZENIA = ["salon", "jadalnia", "kuchnia", "sypialnia", "pokoj", "gabinet", "garderoba", "lazienka", "przedpokoj",
-                 "balkon", "taras", "widok", "ogrod", "klatka", "zewnatrz", "dron", "inne"]
+                 "balkon", "taras", "widok", "ogrod", "klatka", "inne", "zewnatrz", "dron"]
 PROMPT_SELEKCJA = """Jesteś montażystą rolek z prezentacją mieszkań premium. Obejrzyj obrazy: {pliki}.
 Każdy kafelek to kadr z jednego klipu, numer klipu jest w lewym górnym rogu. Ocen KAŻDY numer: {numery}.
 Zwróć wyłącznie JSON: lista obiektów {{"nr": 1, "pomieszczenie": "...", "typ": "szeroki|detal|dron", "ladnosc": 1-10, "duplikat_z": null, "opis": "3-6 słów po polsku"}}.
@@ -156,7 +156,7 @@ ladnosc: światło, kompozycja, porządek w kadrze, czy to dobre ujęcie do rekl
 Nie zgaduj pomieszczenia, gdy nie widać: wtedy "inne"."""
 
 
-def kolejnosc_prezentacji(klipy, reczne=None):
+def kolejnosc_prezentacji(klipy, reczne=None, max_ujec=24):
     """klipy: wyniki selekcji (nr od 1, ocena_tech, od, do) + opis AI (pomieszczenie, typ, ladnosc, duplikat_z).
     Zwraca (wybrane w kolejności, odrzucone z powodem). Ujęcia jednego pomieszczenia idą razem, detal co 2–3 ujęcia w obrębie pomieszczenia."""
     reczne = reczne or {}
@@ -172,12 +172,13 @@ def kolejnosc_prezentacji(klipy, reczne=None):
         elif k["nr"] in wymus: powod = None
         elif k.get("duplikat_z") in po_nr and po_nr[k["duplikat_z"]]["wynik"] >= k["wynik"]: powod = f"powtórka ujęcia {k['duplikat_z']}"
         elif (k.get("ocena_tech") or 50) < 30: powod = ", ".join(k.get("uwagi") or ["słaba jakość"])
-        elif (k.get("ladnosc") or 6) <= 3: powod = "słabe ujęcie (ocena AI)"
+        elif (k.get("ladnosc") or 6) <= 3 or (k.get("pomieszczenie") == "inne" and (k.get("ladnosc") or 6) <= 4): powod = "słabe ujęcie (ocena AI)"
+        elif k.get("typ") == "detal" and (k.get("ocena_tech") or 50) < 45: powod = "detal: " + ", ".join(k.get("uwagi") or ["słaba jakość"])
         (odrzucone.append(dict(k, powod=powod)) if powod else wybrane.append(k))
-    if len(wybrane) > 30:  # rolka do ok. 35 s
+    if len(wybrane) > max_ujec:  # rolka ok. 20–35 s jak we wzorach
         wybrane.sort(key=lambda k: -k["wynik"])
-        odrzucone += [dict(k, powod="za dużo ujęć, słabsze odpadło") for k in wybrane[30:] if k["nr"] not in wymus]
-        wybrane = [k for k in wybrane[:30]] + [k for k in wybrane[30:] if k["nr"] in wymus]
+        odrzucone += [dict(k, powod="za dużo ujęć, słabsze odpadło") for k in wybrane[max_ujec:] if k["nr"] not in wymus]
+        wybrane = [k for k in wybrane[:max_ujec]] + [k for k in wybrane[max_ujec:] if k["nr"] in wymus]
     if not any(k.get("pomieszczenie") for k in wybrane):  # bez opisu AI: kolejność wgrania, tylko odsiew
         return sorted(wybrane, key=lambda k: k["nr"]), odrzucone
     grupy = {}
@@ -189,7 +190,13 @@ def kolejnosc_prezentacji(klipy, reczne=None):
     if otw:  # najładniejsze wnętrze otwiera rolkę razem ze swoim pomieszczeniem
         p0 = otw.get("pomieszczenie") if otw.get("pomieszczenie") in POMIESZCZENIA else "inne"
         porz.remove(p0); porz.insert(0, p0)
-    wynik = []
+    # dron: najładniejszy otwiera rolkę (jak we wzorach, z lokalizacją), pozostałe zamykają
+    drony = grupy.get("dron", [])
+    dron_start = max(drony, key=lambda k: k["wynik"]) if drony and max(k.get("ladnosc") or 0 for k in drony) >= 8 else None
+    wynik = [dron_start] if dron_start else []
+    if dron_start:
+        drony.remove(dron_start)
+        if not drony: porz.remove("dron")
     for p in porz:
         g = grupy[p]
         szer = sorted([k for k in g if k.get("typ") != "detal"], key=lambda k: -k["wynik"])
