@@ -455,6 +455,7 @@ function panelCiecia(l) {
 
 // ---------- cięcie (spacer)
 function panelCieciaSpaceru(l) {
+  delete l.dataset.liczy;  // blokada przycisków dotyczy tylko jednego przeliczenia
   const m = R, d = m.dane;
   let uj = JSON.parse(JSON.stringify(d.ujecia || []));
   const PRZ = ["ciecie", "przenikanie", "karta", "karta_prawo", "whip", "kurtyna", "zoom", "kolo"];
@@ -536,6 +537,7 @@ function panelCieciaSpaceru(l) {
     if (t.dataset.sel || t.dataset.tempo || t.dataset.zw) {  // przeliczenie trwa do ok. 30 s: blokada przycisków i komunikat
       if (l.dataset.liczy) return;
       l.dataset.liczy = "1"; l.querySelectorAll("[data-sel],[data-tempo],[data-zw]").forEach(b => b.disabled = true);
+      setTimeout(() => { delete l.dataset.liczy; l.querySelectorAll("[data-sel],[data-tempo],[data-zw]").forEach(b => b.disabled = false); }, 90000);  // gdyby serwer nie odpowiedział
       toast("Przeliczam ujęcia, to potrwa do ok. 30 s…");
     }
     if (t.dataset.zw) { R = await akcja(m.id, { akcja: "zwolnienia", zwolnienia: t.dataset.zw }); toast(t.dataset.zw === "bez" ? "Ujęcia w normalnym tempie." : "Nagrania 60 kl./s zwolnione o połowę."); return panelCieciaSpaceru(l); }
