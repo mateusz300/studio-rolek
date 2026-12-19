@@ -475,6 +475,49 @@ def krok_render(rid):
     zmien(rid, lambda m: (m["etapy"]["render"].update(czas_renderu=round(time.time() - t0)), m["etapy"]["gotowy"].update(kontrola=kontrola)))
     ustaw_etap(rid, "render", "zaakceptowane", gotowe=teraz())
     ustaw_etap(rid, "gotowy", "do_decyzji")
+    try:  # okładki od razu po renderze (kilkanaście sekund); błąd okładek nie psuje gotowej rolki
+        zrob_okladki(rid)
+    except Anulowano:
+        raise
+    except Exception as e:
+        log(rid, f"Okładki się nie udały: {e}")
+
+
+# ---------------------------------------------------------------- okładki
+def tytul_okladki(rid):
+    """Domyślny tytuł okładki: duży tytuł z początku rolki (ten za Tobą), inaczej tytuł rolki."""
+    r = czytaj(folder(rid) / "rolka.json") or {}
+    for e in r.get("elementy", []):
+        if e.get("typ") in ("duzy", "hook") and e.get("tekst"):
+            return re.sub(r"\s*\|\s*", " ", e["tekst"]).strip(), (e.get("nad") or "").strip()
+    return meta(rid).get("tytul", ""), ""
+
+
+def zrob_okladki(rid, tytul=None, nadtytul=None, czasy=""):
+    f = folder(rid)
+    m = meta(rid)
+    poprz = m.get("okladka") or {}
+    if tytul is None:
+        tytul, nadtytul = (poprz["tytul"], poprz.get("nadtytul", "")) if poprz.get("tytul") else tytul_okladki(rid)
+    zmien(rid, lambda m: m.update(okladka={"stan": "pracuje", "tytul": tytul, "nadtytul": nadtytul or "", "wybrana": None}))
+    log(rid, "Okładki: wybieram kadry i składam 3 warianty...")
+    rj = f / "rolka_render.json" if (f / "rolka_render.json").exists() else f / "rolka.json"
+    wyj = f / "wynik" / "okladki"
+    try:
+        cmd = [PYTHON, SILNIK / "skrypty" / "okladka.py", rj, wyj, "--tytul", tytul, "--nadtytul", nadtytul or ""]
+        if czasy:
+            cmd += ["--czasy", czasy]
+        uruchom(rid, cmd, cwd=SILNIK, cichy=True)
+    except Exception as e:
+        zmien(rid, lambda m: m["okladka"].update(stan="blad", blad=str(e)[:300]))
+        raise
+    zmien(rid, lambda m: m["okladka"].update(stan="gotowe", kiedy=int(time.time())))
+
+
+def wybierz_okladke(rid, nr):
+    f = folder(rid) / "wynik"
+    shutil.copyfile(f / "okladki" / f"okladka_{int(nr)}.jpg", f / "okladka.jpg")
+    zmien(rid, lambda m: m.setdefault("okladka", {}).update(wybrana=int(nr)))
 
 
 OBRAZ_DOMYSLNY = {"kontrast": "mocny", "ostrosc": "ostrzej", "tlo": "bez"}
@@ -933,6 +976,7 @@ def pelna(rid):
         "wynik": "wynik/rolka.mp4" if (f / "wynik" / "rolka.mp4").exists() else None,
         "kontrola": "wynik/rolka_kontrola.jpg" if (f / "wynik" / "rolka_kontrola.jpg").exists() else None,
         "wersje": sorted(p.name for p in (f / "wynik").glob("rolka_v*.mp4")) if (f / "wynik").exists() else [],
+        "okladki": (czytaj(f / "wynik" / "okladki" / "okladki.json") or {}).get("okladki", []),
     }
     m["ai"] = {k: bool(polecenie_ai(k)) for k in FIRMY}
     m["sek_renderu_na_sek"] = tempo_renderu()
@@ -1022,6 +1066,15 @@ def akcja(rid, d):
     elif a == "anuluj":
         (folder(rid) / "ANULUJ").write_text("1")
         zmien(rid, lambda m: m.update(stan="anulowana"))
+    elif a == "okladki":  # nowe okładki z innym tytułem albo z wybranych sekund rolki
+        def praca():
+            try:
+                zrob_okladki(rid, d.get("tytul", "").strip() or None, d.get("nadtytul", "").strip(), d.get("czasy", ""))
+            except Exception as e:
+                log(rid, f"Okładki się nie udały: {e}")
+        threading.Thread(target=praca, daemon=True).start()
+    elif a == "wybierz_okladke":
+        wybierz_okladke(rid, d["nr"])
     elif a == "zapisz_ustawienia":
         zmien(rid, lambda m: m.update({k: v for k, v in d["dane"].items() if k in ("tytul", "oferta", "styl", "kolor_akcent", "firma", "model", "effort", "tryb_pracy", "scenariusz", "render_tryb", "obraz")}))
     elif a == "zapisz_ciecie":  # ręczne zaznaczenie słów do wycięcia

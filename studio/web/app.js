@@ -198,7 +198,8 @@ async function rolka(id, zachowaj) {
   timer = setInterval(async () => {
     const n = await api(`/api/rolki/${id}`).catch(() => null);
     if (!n) return;
-    const zmiana = n.stan !== R.stan || JSON.stringify(n.etapy) !== JSON.stringify(R.etapy) || n.pracuje !== R.pracuje;
+    const zmiana = n.stan !== R.stan || JSON.stringify(n.etapy) !== JSON.stringify(R.etapy) || n.pracuje !== R.pracuje
+      || (n.okladka || {}).stan !== (R.okladka || {}).stan;
     if (zmiana) { R = n; widokEtapu = null; rysujRolke(); }
     else if (n.pracuje || n.stan === "pracuje") odswiezLog();
   }, 2000);
@@ -591,7 +592,39 @@ function panelGotowy(l) {
   const m = R, d = m.dane;
   l.innerHTML = `<div class="karta panel"><div class="panel-nag"><b style="font-size:16px">Gotowa rolka</b><span class="maly-tekst">${d.wynik ? `<a href="/pliki/${m.id}/${d.wynik}" download>Pobierz</a>` : ""}${d.wersje.length ? " · poprzednie wersje: " + d.wersje.map(w => `<a href="/pliki/${m.id}/wynik/${w}" target="_blank">${w}</a>`).join(", ") : ""}</span></div>
     ${d.wynik ? `<div style="display:flex;justify-content:center"><video controls src="/pliki/${m.id}/${d.wynik}?v=${Date.now()}" style="width:324px;height:576px;border-radius:14px;background:#000"></video></div>` : `<p class="maly-tekst">Brak pliku rolki.</p>`}</div>
-    ${d.kontrola ? `<details class="karta panel" id="arkusz"><summary><b>Klatka co sekundę</b> <span class="maly-tekst">(rozwiń, żeby przejrzeć całą rolkę)</span></summary><a href="/pliki/${m.id}/${d.kontrola}" target="_blank"><img loading="lazy" src="/pliki/${m.id}/${d.kontrola}?v=${esc(m.etapy.gotowy.od || "")}" alt="Arkusz kontrolny: klatka co sekundę" style="width:100%;border-radius:8px;margin-top:10px"></a></details>` : ""}`;
+    ${d.kontrola ? `<details class="karta panel" id="arkusz"><summary><b>Klatka co sekundę</b> <span class="maly-tekst">(rozwiń, żeby przejrzeć całą rolkę)</span></summary><a href="/pliki/${m.id}/${d.kontrola}" target="_blank"><img loading="lazy" src="/pliki/${m.id}/${d.kontrola}?v=${esc(m.etapy.gotowy.od || "")}" alt="Arkusz kontrolny: klatka co sekundę" style="width:100%;border-radius:8px;margin-top:10px"></a></details>` : ""}
+    ${d.wynik ? panelOkladek(m) : ""}`;
+  l.onclick = async e => {
+    const b = e.target.closest("[data-okl],#okl-nowe"); if (!b) return;
+    try {
+      if (b.dataset.okl) { R = await akcja(m.id, { akcja: "wybierz_okladke", nr: +b.dataset.okl }); toast("Okładka wybrana: wynik/okladka.jpg"); return panelGotowy(l); }
+      R = await akcja(m.id, { akcja: "okladki", tytul: $("#okl-t").value, nadtytul: $("#okl-n").value, czasy: $("#okl-c").value.replace(/\s/g, "") });
+      R.okladka = { ...(R.okladka || {}), stan: "pracuje" }; panelGotowy(l);
+    } catch (err) { toast(err.message); }
+  };
+}
+
+// Okładki: 3 warianty z najlepszych kadrów; obok każdej podgląd tego, co widać na siatce profilu (środek 3:4).
+function panelOkladek(m) {
+  const o = m.okladka || {}, lista = m.dane.okladki || [], v = o.kiedy || "";
+  const UKLAD = { nad: "tytuł nad głową", za: "tytuł za Tobą", dol: "tytuł pod brodą" };
+  const karty = o.stan === "pracuje" ? `<p class="maly-tekst">Wybieram kadry i składam okładki. To trwa kilkanaście sekund…</p>`
+    : o.stan === "blad" ? `<div class="blad">Okładki się nie udały: ${esc(o.blad || "")}</div>`
+    : !lista.length ? `<p class="maly-tekst">Okładek jeszcze nie ma. Kliknij „Zrób okładki”.</p>`
+    : `<div class="wiersz" style="gap:14px;align-items:flex-start;flex-wrap:wrap">${lista.map(k => `<div style="display:flex;flex-direction:column;gap:6px;align-items:center">
+        <div class="wiersz" style="gap:6px;align-items:flex-end">
+          <a href="/pliki/${m.id}/wynik/okladki/okladka_${k.nr}.jpg?v=${v}" target="_blank"><img src="/pliki/${m.id}/wynik/okladki/okladka_${k.nr}.jpg?v=${v}" alt="Okładka ${k.nr}" style="width:150px;height:267px;object-fit:cover;border-radius:10px;${o.wybrana === k.nr ? "outline:4px solid var(--zielony-ciemny,#2E7D32);" : ""}"></a>
+          <img src="/pliki/${m.id}/wynik/okladki/profil_${k.nr}.jpg?v=${v}" alt="Na siatce profilu" title="Tak okładka wygląda na siatce profilu (3:4)" style="width:72px;height:96px;object-fit:cover;border-radius:4px"></div>
+        <span class="maly-tekst">${k.nr}. ${UKLAD[k.uklad] || k.uklad} · ${czas(k.czas)}</span>
+        <div class="wiersz" style="gap:6px"><button class="btn maly ${o.wybrana === k.nr ? "zielony" : ""}" data-okl="${k.nr}">${o.wybrana === k.nr ? "✓ Wybrana" : "Wybierz"}</button>
+        <a class="btn maly" href="/pliki/${m.id}/wynik/okladki/okladka_${k.nr}.jpg" download="okladka_${k.nr}.jpg">Pobierz</a></div></div>`).join("")}</div>`;
+  return `<div class="karta panel"><div class="panel-nag"><b style="font-size:16px">Okładki</b><span class="maly-tekst">JPG 1080×1920. Tytuł i twarz zawsze mieszczą się w środku 3:4, który Instagram pokazuje na profilu (mały obrazek obok).</span></div>
+    ${karty}
+    <div class="wiersz" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:flex-end">
+      <label class="pole" style="flex:2 1 260px">Tytuł (*gwiazdki* = kolor akcentu)<input id="okl-t" value="${esc(o.tytul || "")}"></label>
+      <label class="pole" style="flex:1 1 180px">Mały napis nad tytułem<input id="okl-n" value="${esc(o.nadtytul || "")}"></label>
+      <label class="pole" style="flex:0 1 150px" title="Np. 3.5, 12, 20: sekundy gotowej rolki, z których wziąć kadry. Puste = wybór automatyczny.">Własne kadry [s]<input id="okl-c" placeholder="auto"></label>
+      <button class="btn maly" id="okl-nowe" ${o.stan === "pracuje" ? "disabled" : ""}>${lista.length ? "Zrób okładki od nowa" : "Zrób okładki"}</button></div></div>`;
 }
 
 // ------------------------------------------------------------ style, marka, koszty, system

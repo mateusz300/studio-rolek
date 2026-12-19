@@ -76,3 +76,13 @@ Pole `"obraz"` w rolka.json (SR ustawia je na etapie podglądu):
 - `ostrosc`: `zwykla` / `ostrzej` / `mocno` (unsharp tylko na jasności),
 - `tlo`: `bez` / `lekko` / `mocno` – rozmycie tła za osobą (gblur sigma 7 / 16) z maską MediaPipe przez całą rolkę.
   Wstawki b-roll na pełny ekran i w okienku zostają ostre. Rozmycie wydłuża render (maska na każdej klatce).
+
+## Okładki
+
+`python skrypty/okladka.py rolka.json wynik/okladki --tytul "Tytuł z *akcentem*" [--nadtytul "..."] [--czasy 3.5,12]`
+- ocenia klatki ujęć co 0,4 s (MediaPipe Face Landmarker, `modele/face_landmarker.task`): ostrość twarzy, otwarte oczy, uśmiech, usta nie w połowie słowa, twarz w strefie 3:4,
+- 3 najlepsze kadry (co najmniej 2 s od siebie), każdy z innym układem tytułu: `nad` (nad głową), `za` (za postacią, maska osoby), `dol` (pod brodą),
+- tytuł nigdy na twarzy, zawsze w strefie 240–1680 px (siatka profilu Instagrama przycina okładkę do 3:4),
+- wygląd kadru jak w renderze (pole `kolor` i `obraz`), czcionka tytułu z `marka.czcionki`,
+- wynik: `okladka_N.jpg` (1080×1920), `profil_N.jpg` (podgląd siatki), `okladki.json`. Szablon: `szablony/okladka.html`, render `skrypty/okladka.mjs`.
+SR robi okładki sam po renderze (etap „Gotowa rolka”): wybór, zmiana tytułu, własne sekundy kadrów.

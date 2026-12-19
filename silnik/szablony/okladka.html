@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Okładka rolki</title>
+<style>
+  @font-face { font-family: "Montserrat"; font-weight: 800; src: url(fonty/montserrat-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Montserrat"; font-weight: 800; src: url(fonty/montserrat-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Montserrat"; font-weight: 700; src: url(fonty/montserrat-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Montserrat"; font-weight: 700; src: url(fonty/montserrat-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2191, U+2193; }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url(fonty/inter-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url(fonty/inter-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2191, U+2193; }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url(fonty/inter-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url(fonty/inter-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2191, U+2193; }
+  @font-face { font-family: "Inter"; font-weight: 800; src: url(fonty/inter-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter"; font-weight: 800; src: url(fonty/inter-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2191, U+2193; }
+  @font-face { font-family: "Anton"; font-weight: 400; font-style: normal; src: url(fonty/anton-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Anton"; font-weight: 400; font-style: normal; src: url(fonty/anton-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 800; font-style: normal; src: url(fonty/bricolage-grotesque-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 800; font-style: normal; src: url(fonty/bricolage-grotesque-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 600; font-style: normal; src: url(fonty/bricolage-grotesque-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 600; font-style: normal; src: url(fonty/bricolage-grotesque-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Instrument Serif"; font-weight: 400; font-style: italic; src: url(fonty/instrument-serif-latin-400-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Instrument Serif"; font-weight: 400; font-style: italic; src: url(fonty/instrument-serif-latin-ext-400-italic.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Unbounded"; font-weight: 800; font-style: normal; src: url(fonty/unbounded-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Unbounded"; font-weight: 800; font-style: normal; src: url(fonty/unbounded-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Unbounded"; font-weight: 600; font-style: normal; src: url(fonty/unbounded-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Unbounded"; font-weight: 600; font-style: normal; src: url(fonty/unbounded-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter Tight"; font-weight: 800; font-style: normal; src: url(fonty/inter-tight-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter Tight"; font-weight: 800; font-style: normal; src: url(fonty/inter-tight-latin-ext-800-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Inter Tight"; font-weight: 600; font-style: normal; src: url(fonty/inter-tight-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter Tight"; font-weight: 600; font-style: normal; src: url(fonty/inter-tight-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Manrope"; font-weight: 700; font-style: normal; src: url(fonty/manrope-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Manrope"; font-weight: 700; font-style: normal; src: url(fonty/manrope-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Manrope"; font-weight: 600; font-style: normal; src: url(fonty/manrope-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Manrope"; font-weight: 600; font-style: normal; src: url(fonty/manrope-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  html, body { margin: 0; background: #000; }
+  #o { position: relative; width: 1080px; height: 1920px; overflow: hidden; --akcent: #C8A46A; }
+  #o img { position: absolute; inset: 0; width: 1080px; height: 1920px; object-fit: cover; }
+  .cien { position: absolute; left: 0; right: 0; }
+  .tekst { position: absolute; left: 70px; right: 70px; text-align: center; color: #fff; display: flex; flex-direction: column; align-items: center; }
+  .nad { font-family: "Instrument Serif"; font-style: italic; color: #fff; text-shadow: 0 3px 18px rgba(0,0,0,.6); margin-bottom: .1em; }
+  .tyt { width: 100%; font-family: var(--f-tyt); font-weight: var(--w-tyt); text-transform: var(--tt-tyt); line-height: .96; letter-spacing: var(--ls-tyt);
+         text-shadow: 0 6px 30px rgba(0,0,0,.55), 0 2px 4px rgba(0,0,0,.35); }
+  .tyt .ak { color: var(--akcent); }
+  .marka { position: absolute; left: 0; right: 0; bottom: 270px; text-align: center; font: 600 30px "Manrope"; color: rgba(255,255,255,.85);
+           letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+</style>
+</head>
+<body><div id="o"></div>
+<script>
+const ZESTAWY = {
+  klasyczny: ['"Montserrat"', 800, "uppercase", "-.01em"], mocny: ['"Anton"', 400, "uppercase", "0"], kinowy: ['"Anton"', 400, "uppercase", "0"],
+  nowoczesny: ['"Bricolage Grotesque"', 800, "none", "-.02em"], premium: ['"Unbounded"', 800, "uppercase", "-.02em"],
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const akcent = s => esc(s).replace(/\*([^*]+)\*/g, '<span class="ak">$1</span>');
+
+// Pudełko na tytuł: nigdy na twarzy, zawsze w strefie 3:4 widocznej na siatce profilu.
+function pudelko(uklad, tw, [s0, s1]) {
+  if (!tw) return uklad === "dol" ? [1180, s1 - 80] : [s0 + 60, 760];
+  const [, fy0, , fy1] = tw, fh = fy1 - fy0;
+  if (uklad === "za") { const dol = fy0 - 0.08 * fh; return [Math.max(s0 + 40, dol - 520), dol]; }  // głowa zasłania tylko dół ostatniej linii
+  if (uklad === "dol") return [Math.min(fy1 + 70, s1 - 260), s1 - 70];
+  const gora = fy0 - 0.35 * fh - 40;  // nad włosami
+  return gora - (s0 + 50) >= 200 ? [s0 + 50, gora] : [Math.min(fy1 + 70, s1 - 260), s1 - 70];
+}
+
+window.pokaz = async function (D, ok) {
+  const o = document.getElementById("o"), M = D.marka || {};
+  if (M.kolor_akcent) o.style.setProperty("--akcent", M.kolor_akcent);
+  const [f, w, tt, ls] = ZESTAWY[M.czcionki] || ZESTAWY.kinowy;
+  o.style.setProperty("--f-tyt", f); o.style.setProperty("--w-tyt", w); o.style.setProperty("--tt-tyt", tt); o.style.setProperty("--ls-tyt", ls);
+  const [top, bottom] = pudelko(ok.uklad, ok.twarz, D.strefa);
+  const g = ok.uklad === "dol" ? `top:${top - 220}px;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.55) 45%)`
+          : `top:0;height:${bottom + 220}px;background:linear-gradient(rgba(0,0,0,.5) 50%,transparent)`;
+  o.innerHTML = `<img src="${esc(ok.kadr)}"><div class="cien" style="${g}"></div>
+    <div class="tekst" id="t" style="top:${top}px"><div class="nad-w">${D.nadtytul ? `<div class="nad">${esc(D.nadtytul)}</div>` : ""}</div><div class="tyt">${akcent(D.tytul)}</div></div>
+    ${ok.osoba ? `<img src="${esc(ok.osoba)}">` : ""}
+    ${M.nazwa && ok.uklad !== "dol" ? `<div class="marka">${esc(M.nazwa)}</div>` : ""}`;
+  await Promise.all([...o.querySelectorAll("img")].map(i => i.decode().catch(() => {})));
+  await document.fonts.ready;
+  const t = document.getElementById("t"), ty = t.querySelector(".tyt"), na = t.querySelector(".nad"), H = bottom - top;
+  // największy rozmiar, przy którym tytuł mieści się w pudełku (wysokość) i żadne słowo nie wychodzi poza szerokość
+  const slowa = () => { const r = document.createRange(); r.selectNodeContents(ty); return r.getBoundingClientRect().width; };
+  let r = ok.uklad === "za" ? 240 : 200;
+  for (; r > 56; r -= 4) {
+    ty.style.fontSize = r + "px"; if (na) na.style.fontSize = Math.round(Math.max(34, r * 0.36)) + "px";
+    if (t.offsetHeight <= H && slowa() <= t.clientWidth + 1 && ty.scrollWidth <= t.clientWidth + 1) break;
+  }
+  t.style.top = (ok.uklad === "dol" ? top : bottom - t.offsetHeight) + "px";
+  return true;
+};
+</script>
+</body>
+</html>
