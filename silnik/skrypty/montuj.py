@@ -193,6 +193,45 @@ def twarz_box(plik, czasy):
     return float(b[:, 0].min()), float(b[:, 1].min()), float(b[:, 2].max()), float(b[:, 3].max())
 
 
+def przesun_kadr(mov, rzedy):
+    """Karty w rzędach nad głową: robi im miejsce. Tryb elementu „kadr”: auto (domyślnie: tylko gdy głowa wchodzi pod siatkę),
+    zsun (płynnie zsuwa kadr w dół, górę wypełnia rozmyta kopia ujęcia), pomniejsz (kadr maleje jak okno na dole), bez.
+    Działa na obrazie bazowym przed maską, więc wycięcie postaci i warstwa „za” zgadzają się z nowym kadrem."""
+    okna, tryb, D, S = [], None, 0, 1.0
+    for e in rzedy:
+        k = e.get("kadr", "auto")
+        if k == "bez":
+            continue
+        rz = int(e.get("rzedy", 2)); w = e.get("szer") or (160 if rz >= 3 else 196); h = round(w * 4 / 3)
+        dol = (e.get("top") or 230) + rz * h + (rz - 1) * 22  # dolna krawędź siatki
+        bx = twarz_box(mov, [e["od"] + 0.1, (e["od"] + e["do"]) / 2, e["do"] - 0.1])
+        glowa = (bx[1] - 0.3 * (bx[3] - bx[1])) if bx else 600  # czubek głowy (twarz bez włosów + zapas)
+        potrzeba = dol + 40 - glowa
+        if k == "auto" and potrzeba <= 0:
+            continue
+        if k == "zsun":
+            tryb = tryb or "zsun"; D = max(D, min(0.35 * 1920, max(potrzeba, 160)))
+        else:  # auto i pomniejsz: kadr maleje do dołu ekranu; broda (i napisy pod nią) przesuwa się mniej niż przy zsuwaniu
+            tryb = "pomniejsz"; S = min(S, max(0.6, min(0.95, (1920 - (dol + 50)) / max(1.0, 1920 - glowa))))
+        okna.append((max(0.0, e["od"] - 0.25), e["do"] + 0.15))
+    if not okna:
+        return None
+    U = "+".join(f"clip((t-{a:.3f})/0.45,0,1)*clip(({b:.3f}-t)/0.45,0,1)" for a, b in okna)
+    P = f"(({U})*({U})*(3-2*({U})))"
+    tlo = "[0:v]split[a][b];[b]scale=270:480,gblur=sigma=10,scale=1080:1920,eq=brightness=-0.06[tl];"
+    if tryb == "pomniejsz":
+        graf = tlo + (f"[a]scale=w='trunc(1080*(1-{1 - S:.3f}*{P})/2)*2':h='trunc(1920*(1-{1 - S:.3f}*{P})/2)*2':eval=frame[fg];"
+                      f"[tl][fg]overlay=x='(W-w)/2':y='H-h':eval=frame,format=yuv420p[v]")
+    else:
+        graf = tlo + f"[tl][a]overlay=x=0:y='{D:.0f}*{P}':eval=frame,format=yuv420p[v]"
+    tmp_mov = pathlib.Path(mov).with_name("baza_przes.mov")
+    uruchom(["ffmpeg", "-y", "-v", "error", "-i", str(mov), "-filter_complex", graf, "-map", "[v]", "-map", "0:a",
+             "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-c:a", "copy", str(tmp_mov)])
+    os.replace(tmp_mov, mov)
+    print(f"   miejsce na karty: {'pomniejszam kadr do ' + str(round(S * 100)) + '%' if tryb == 'pomniejsz' else 'zsuwam kadr o ' + str(round(D)) + ' px'}", flush=True)
+    return {"okna": okna, "tryb": tryb, "D": D, "S": S}
+
+
 def dlugosc(plik):
     return float(uruchom(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(plik)]).stdout)
 
@@ -501,6 +540,16 @@ def main():
     baza_mp4 = tmp / "baza.mp4"
     uruchom(["ffmpeg", "-y", "-v", "error", *wej, "-filter_complex", ";".join(fv + fa), "-map", "[vout]", "-map", "[aout]",
              "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-c:a", "pcm_s16le", str(baza_mp4.with_suffix(".mov"))], cwd=SILNIK / "modele")
+    rzedy = [e for e in elementy if e["typ"] == "orbita" and e.get("uklad") == "rzedy" and e.get("warstwa") == "za" and R.get("typ") != "spacer"]
+    if rzedy and (pk := przesun_kadr(baza_mp4.with_suffix(".mov"), rzedy)):
+        # napisy pod brodą jadą razem z kadrem, żeby nie weszły na twarz
+        top_n = (R.get("styl_napisow") or {}).get("top", 1060)
+        dy = pk["D"] if pk["tryb"] == "zsun" else (1920 - top_n - 60) * (1 - pk["S"])
+        for plik_os in (tmp / "os.json", tmp / "os_za.json"):
+            if plik_os.exists():
+                o_ = json.loads(plik_os.read_text(encoding="utf-8"))
+                o_["styl_napisow"] = dict(o_.get("styl_napisow") or {}, przesuniecia=[{"od": a, "do": b, "dy": round(dy)} for a, b in pk["okna"]])
+                plik_os.write_text(json.dumps(o_, ensure_ascii=False, indent=1), encoding="utf-8")
     orb = [e for e in elementy if e["typ"] == "orbita" and e.get("y") is None and e.get("uklad") != "rzedy" and R.get("typ") != "spacer"]
     if orb:  # orbita wokół głowy: pozycja twarzy z gotowego obrazu, żeby karty z przodu szły pod brodą, nigdy przez twarz
         bx = twarz_box(baza_mp4.with_suffix(".mov"), [t for e in orb for t in (e["od"] + 0.2, (e["od"] + e["do"]) / 2, e["do"] - 0.2)])

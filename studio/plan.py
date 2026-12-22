@@ -526,7 +526,7 @@ def plan_ekranow(m, uj, slowa):
         if orb_do - hook_do >= 1.5:
             rz = {"rzedy2": 2, "rzedy3": 3}.get(m.get("orbita"))
             if rz and len(karty) >= rz * 3:
-                sceny[-1]["elementy"].append(el(typ="orbita", uklad="rzedy", rzedy=rz, kolumny=3, od=z(hook_do - 0.1), do=z(orb_do + 0.4), karty=karty[:rz * 3]))
+                sceny[-1]["elementy"].append(el(typ="orbita", uklad="rzedy", rzedy=rz, kolumny=3, kadr=m.get("karty_kadr", "auto"), od=z(hook_do - 0.1), do=z(orb_do + 0.4), karty=karty[:rz * 3]))
                 sceny[-1]["ekran"] += f" Potem nad Tobą wskakuje {rz * 3} kart z klipami (B-roll), {rz} rzędy po 3."
             else:
                 sceny[-1]["elementy"].append(el(typ="orbita", od=z(hook_do - 0.1), do=z(orb_do), karty=karty[:6]))
