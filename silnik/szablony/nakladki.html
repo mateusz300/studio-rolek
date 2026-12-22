@@ -291,13 +291,13 @@ const TYPY = {
         const th = a0 + 2 * Math.PI * i / N, z = Math.sin(th);
         const widac = el.polowa === "tyl" ? z < 0 : el.polowa === "przod" ? z >= 0 : true;
         k.c.style.display = widac ? "block" : "none"; if (!widac) return;
-        const x = cx + rr * Math.cos(th) - w / 2, y = cy + B * z * (0.3 + 0.7 * s.pIn) - h / 2, sk = (0.72 + 0.34 * (z + 1) / 2) * (0.6 + 0.4 * s.pIn);
+        const x = cx + rr * Math.cos(th) - w / 2, y = cy + (z < 0 ? (el.pochylenie_tyl ?? B) : B) * z * (0.3 + 0.7 * s.pIn) - h / 2, sk = (0.72 + 0.34 * (z + 1) / 2) * (0.6 + 0.4 * s.pIn);
         k.c.style.zIndex = String(Math.round(z * 100) + 200);
         k.c.style.transform = `translate(${x}px, ${y}px) perspective(900px) rotateY(${Math.cos(th) * -38}deg) scale(${sk})`;
         // z przodu: karta gaśnie, zanim dojdzie do twarzy (ramka twarzy z montuj.py), i wraca po drugiej stronie
         let tw = 1;
         if (el.twarz && z > 0) { const f = el.twarz, odl = Math.abs(x + w / 2 - (f[0] + f[2]) / 2) - ((f[2] - f[0]) / 2 + w * sk * 0.5);
-          tw = ogr(odl / 70); }
+          tw = ogr(odl / 40); }
         k.c.style.opacity = String(ogr(Math.min(s.pIn, s.pOut) * 1.8) * tw);
         const nr = k.img.length > 1 ? Math.floor(tt * (el.fps_kart ?? 12)) % k.img.length : 0;
         k.img.forEach((im, j) => { im.style.display = j === nr ? "block" : "none"; });

@@ -482,7 +482,7 @@ def krok_plan(rid):
         uj = czytaj(f / "ujecia.json")
         if m["rodzaj"] != "spacer" and m.get("orbita") in ("tak", "rzedy2", "rzedy3"):  # efekt na wybrane rolki, nie na każdą
             try:
-                m["_orbita_karty"] = karty_orbity(9 if m["orbita"] == "rzedy3" else 6, m.get("karty_zrodlo"))
+                m["_orbita_karty"] = karty_orbity(9 if m["orbita"] == "rzedy3" else 8, m.get("karty_zrodlo"))
             except Exception as ex:
                 log(rid, f"Orbita: nie czytam B-rollu ({ex})")
         plan = P.plan_ekranow(m, uj, slowa)

@@ -572,15 +572,17 @@ def main():
                 top_n = (R.get("styl_napisow") or {}).get("top", 1060) if R.get("napisy") else 1400
                 cy = (fy0 + fy1) / 2 - 0.15 * (fy1 - fy0)
                 B = max(40, min(140, top_n - 30 - h_ * 0.53 - cy, cy - h_ * 0.5 - 230))
-                e.update(x=round((fx0 + fx1) / 2), y=round(cy), pochylenie=round(B), szer=w_,
-                         promien=round(max(330, min(440, (fx1 - fx0) / 2 + w_ * 0.5 + 60))), twarz=[round(v) for v in bx])
+                # tył kręgu wyżej, nad czubkiem głowy, żeby karty z tyłu było widać (test 22.12: chowały się za głową)
+                tyl_y = max(230 + h_ * 0.5, fy0 - 0.35 * (fy1 - fy0) - h_ * 0.25)
+                e.update(x=round((fx0 + fx1) / 2), y=round(cy), pochylenie=round(B), pochylenie_tyl=round(max(B, cy - tyl_y)), szer=w_,
+                         promien=round(max(380, min(470, (fx1 - fx0) / 2 + w_ * 0.6 + 80))), twarz=[round(v) for v in bx])
             for plik_os in (tmp / "os.json", tmp / "os_za.json"):
                 if plik_os.exists():
                     o_ = json.loads(plik_os.read_text(encoding="utf-8"))
                     for e2 in o_.get("elementy", []):
                         if e2.get("typ") == "orbita":
                             src_ = next((e for e in orb if e.get("_id") == e2.get("_id") and e["od"] == e2["od"]), orb[0])
-                            e2.update({k: src_[k] for k in ("x", "y", "pochylenie", "promien", "szer", "twarz")})
+                            e2.update({k: src_[k] for k in ("x", "y", "pochylenie", "pochylenie_tyl", "promien", "szer", "twarz")})
                     plik_os.write_text(json.dumps(o_, ensure_ascii=False, indent=1), encoding="utf-8")
     print("2/4 render nakładek HTML...", kiedy(), flush=True)
     subprocess.run([node, str(render), str(tmp / "os.json"), str(tmp / "kl")], check=True, cwd=SILNIK)
