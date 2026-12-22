@@ -216,7 +216,7 @@ def przesun_kadr(mov, rzedy):
         if k == "zsun":
             tryb = tryb or "zsun"; D = max(D, min(0.35 * 1920, max(potrzeba, 160)))
         else:  # auto i pomniejsz: kadr maleje do dołu ekranu; broda (i napisy pod nią) przesuwa się mniej niż przy zsuwaniu
-            tryb = "pomniejsz"; S = min(S, max(0.6, min(0.95, (1920 - (dol + 50)) / max(1.0, 1920 - glowa))))
+            tryb = "pomniejsz"; S = min(S, max(0.66, min(0.95, (1920 - (dol + 50)) / max(1.0, 1920 - glowa))))
         okna.append((max(0.0, e["od"] - 0.25), e["do"] + 0.15))
     if not okna:
         return None
@@ -556,6 +556,9 @@ def main():
             if plik_os.exists():
                 o_ = json.loads(plik_os.read_text(encoding="utf-8"))
                 o_["styl_napisow"] = dict(o_.get("styl_napisow") or {}, przesuniecia=[{"od": a, "do": b, "dy": round(dy)} for a, b in pk["okna"]])
+                for e2 in o_.get("elementy", []):  # pasek CTA na dole chowa się, gdy zsunięta twarz wchodzi na jego wysokość
+                    if e2.get("typ") == "baner_cta":
+                        e2["ukryj"] = [[a, b] for a, b in pk["okna"]]
                 plik_os.write_text(json.dumps(o_, ensure_ascii=False, indent=1), encoding="utf-8")
     orb = [e for e in elementy if e["typ"] == "orbita" and e.get("y") is None and e.get("uklad") != "rzedy" and R.get("typ") != "spacer"]
     if orb:  # orbita wokół głowy: pozycja twarzy z gotowego obrazu, żeby karty z przodu szły pod brodą, nigdy przez twarz
