@@ -207,8 +207,8 @@ def przesun_kadr(mov, rzedy):
         bx = twarz_box(mov, [e["od"] + 0.1, (e["od"] + e["do"]) / 2, e["do"] - 0.1])
         glowa = (bx[1] - 0.3 * (bx[3] - bx[1])) if bx else 600  # czubek głowy (twarz bez włosów + zapas)
         potrzeba = dol + 40 - glowa
-        if k == "auto" and potrzeba <= 0:
-            continue
+        if k == "auto" and (potrzeba <= 0 or (rz < 3 and potrzeba < 0.6 * h)):
+            continue  # 2 rzędy zostają za Tobą (głębia); kadr rusza się dopiero, gdy głowa zasłania większość dolnego rzędu
         if k == "zsun":
             tryb = tryb or "zsun"; D = max(D, min(0.35 * 1920, max(potrzeba, 160)))
         else:  # auto i pomniejsz: kadr maleje do dołu ekranu; broda (i napisy pod nią) przesuwa się mniej niż przy zsuwaniu
