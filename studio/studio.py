@@ -1547,6 +1547,22 @@ def aktualizuj():
         raise
 
 
+def odduplikuj_lekcje():
+    """merge=union przy scalaniu lekcje.md dubluje punkty obecne po obu stronach: zostawiamy pierwszy z identycznych."""
+    p = SILNIK / "lekcje.md" if SILNIK else None
+    if not p or not p.exists():
+        return
+    linie, byly, wyn = p.read_text(encoding="utf-8").splitlines(), set(), []
+    for l in linie:
+        k = l.strip()
+        if k and not k.startswith("#") and k in byly:
+            continue
+        byly.add(k); wyn.append(l)
+    if len(wyn) != len(linie):
+        p.write_text("\n".join(wyn) + "\n", encoding="utf-8")
+        git("-c", "user.name=Studio rolek", "-c", "user.email=studio@localhost", "commit", "-qm", "Lekcje bez powtórzeń", "--", str(p))
+
+
 def _aktualizuj():
     if any(meta(d.name).get("stan") == "pracuje" for d in DANE.iterdir() if (d / "studio.json").exists()):
         raise RuntimeError("Automat pracuje nad rolką. Zaktualizuj, gdy skończy.")
@@ -1562,6 +1578,7 @@ def _aktualizuj():
     if r is None or r.returncode:
         git("rebase", "--abort")
         raise RuntimeError("Aktualizacja się nie udała, nic nie zmieniłem. " + ((r.stderr or r.stdout).strip()[-300:] if r else "Brak połączenia."))
+    odduplikuj_lekcje()
     po = wersja().get("commit")
     # porównujemy też z wersją, z którą SR wystartował: kod mógł zostać pobrany wcześniej (np. ręcznie), a SR dalej ma stary w pamięci
     if po != przed or (START_COMMIT and po != START_COMMIT):  # Studio wyłącza się z kodem 3, a uruchom_studio.bat startuje je od nowa z nowym kodem
