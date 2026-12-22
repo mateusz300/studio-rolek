@@ -278,6 +278,7 @@ function rysowanaIkona(kontener) {
 const TYPY = {
   orbita(el) {  // {"typ":"orbita","karty":[{"klatki":[url...]} | {"obraz":url}],"x":540,"y":600,"promien":430,"pochylenie":380,"polowa":"tyl|przod"}
     const d = document.createElement("div"); d.className = "el orbita";
+    if (el.uklad === "rzedy") return TYPY.orbita_rzedy(el, d);
     const N = el.karty.length, w = el.szer ?? 170, h = Math.round(w * 16 / 9), cx = el.x ?? 540, cy = el.y ?? 600, R = el.promien ?? 430, B = el.pochylenie ?? 380;
     const karty = el.karty.map(k => { const c = document.createElement("div"); c.className = "k"; c.style.width = w + "px"; c.style.height = h + "px";
       const kl = k.klatki || (k.obraz ? [k.obraz] : []); c.innerHTML = kl.map(u => `<img src="${esc(u)}">`).join(""); d.appendChild(c); return { c, img: [...c.children] }; });
@@ -293,6 +294,27 @@ const TYPY = {
         k.c.style.zIndex = String(Math.round(z * 100) + 200);
         k.c.style.transform = `translate(${x}px, ${y}px) perspective(900px) rotateY(${Math.cos(th) * -38}deg) scale(${sk})`;
         k.c.style.opacity = String(Math.min(s.pIn, s.pOut) * (0.75 + 0.25 * (z + 1) / 2));
+        const nr = k.img.length > 1 ? Math.floor(tt * (el.fps_kart ?? 12)) % k.img.length : 0;
+        k.img.forEach((im, j) => { im.style.display = j === nr ? "block" : "none"; });
+      });
+    } };
+  },
+  orbita_rzedy(el, d) {  // ta sama orbita, ale karty w rzędach nad głową (za postacią): {"uklad":"rzedy","rzedy":2,"kolumny":3,"top":230}
+    const K = el.kolumny ?? 3, Rz = el.rzedy ?? Math.ceil(el.karty.length / K), gap = 22;
+    const w = el.szer ?? (Rz >= 3 ? 172 : 212), h = Math.round(w * 4 / 3), x0 = (el.x ?? 540) - (K * w + (K - 1) * gap) / 2, y0 = el.top ?? 230;
+    const karty = el.karty.slice(0, K * Rz).map((k, i) => { const c = document.createElement("div"); c.className = "k"; c.style.width = w + "px"; c.style.height = h + "px";
+      const kl = k.klatki || (k.obraz ? [k.obraz] : []); c.innerHTML = kl.map(u => `<img src="${esc(u)}">`).join(""); d.appendChild(c);
+      return { c, img: [...c.children], x: x0 + (i % K) * (w + gap), y: y0 + Math.floor(i / K) * (h + gap), i }; });
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.5, 0.45); d.style.opacity = s.widoczny ? 1 : 0;
+      if (!s.widoczny) return;
+      const tt = t - el.od, odst = el.odstep ?? 0.09;
+      karty.forEach(k => {
+        // wejście po kolei (od lewej górnej), lekkie unoszenie, wyjście w odwrotnej kolejności
+        const pIn = easeBack(ogr((tt - k.i * odst) / 0.42)), pOut = ogr((el.do - t - (karty.length - 1 - k.i) * 0.04) / 0.35);
+        const fl = Math.sin(tt * 1.6 + k.i * 1.3) * 6;
+        k.c.style.transform = `translate(${k.x}px, ${k.y + (1 - pIn) * 90 + fl}px) rotate(${(1 - pIn) * (k.i % 2 ? 7 : -7)}deg) scale(${0.55 + 0.45 * pIn})`;
+        k.c.style.opacity = String(ogr(pIn * 1.5) * pOut);
         const nr = k.img.length > 1 ? Math.floor(tt * (el.fps_kart ?? 12)) % k.img.length : 0;
         k.img.forEach((im, j) => { im.style.display = j === nr ? "block" : "none"; });
       });

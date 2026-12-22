@@ -524,8 +524,13 @@ def plan_ekranow(m, uj, slowa):
     if len(karty) >= 4:  # pokaz mieszkania zaraz po tezie: karty z Twoich klipów krążą wokół Ciebie (tył za Tobą, przód pod brodą)
         orb_do = min(hook_do + 2.6, koniec - 4)
         if orb_do - hook_do >= 1.5:
-            sceny[-1]["elementy"].append(el(typ="orbita", od=z(hook_do - 0.1), do=z(orb_do), karty=karty))
-            sceny[-1]["ekran"] += f" Potem {len(karty)} kart z ujęciami mieszkań krąży wokół Ciebie (B-roll)."
+            rz = {"rzedy2": 2, "rzedy3": 3}.get(m.get("orbita"))
+            if rz and len(karty) >= rz * 3:
+                sceny[-1]["elementy"].append(el(typ="orbita", uklad="rzedy", rzedy=rz, kolumny=3, od=z(hook_do - 0.1), do=z(orb_do + 0.4), karty=karty[:rz * 3]))
+                sceny[-1]["ekran"] += f" Potem nad Tobą wskakuje {rz * 3} kart z klipami (B-roll), {rz} rzędy po 3."
+            else:
+                sceny[-1]["elementy"].append(el(typ="orbita", od=z(hook_do - 0.1), do=z(orb_do), karty=karty[:6]))
+                sceny[-1]["ekran"] += f" Potem {len(karty[:6])} kart z klipami krąży wokół Ciebie (B-roll)."
     reszta = fr[1:]
     cta_od = max(hook_do + 2, koniec - 3.5)
     srodek = [f for f in reszta if slowa[f[0]]["od"] < cta_od - 0.5]

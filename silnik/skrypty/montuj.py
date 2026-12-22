@@ -355,7 +355,7 @@ def main():
             if k.get("plik"):
                 kat_k = tmp / "orbita" / f"{j}_{k_}"; kat_k.mkdir(parents=True, exist_ok=True)
                 uruchom(["ffmpeg", "-v", "error", "-y", "-ss", f"{float(k.get('od', 0.5)):.2f}", "-t", f"{float(k.get('dlugosc', 1.5)):.2f}",
-                         "-i", str(sdr(sciezka(k["plik"]))), "-vf", "fps=12,scale=180:320:force_original_aspect_ratio=increase,crop=180:320",
+                         "-i", str(sdr(sciezka(k["plik"]))), "-vf", "fps=12,scale=270:480:force_original_aspect_ratio=increase,crop=270:480" if e.get("uklad") == "rzedy" else "fps=12,scale=180:320:force_original_aspect_ratio=increase,crop=180:320",
                          "-q:v", "4", str(kat_k / "f%02d.jpg")])
                 k["klatki"] = [f.as_uri() for f in sorted(kat_k.glob("f*.jpg"))]
             elif k.get("obraz"):
@@ -367,6 +367,8 @@ def main():
         e["karty"] = karty
         if R.get("typ") == "spacer" or e.get("warstwa") == "przod":
             lista_el.append(e)
+        elif e.get("uklad") == "rzedy":  # rzędy nad głową: cała ściana kart za postacią
+            lista_el.append(dict(e, warstwa="za"))
         else:
             lista_el += [dict(e, warstwa="za", polowa="tyl"), dict(e, polowa="przod")]
 
@@ -499,7 +501,7 @@ def main():
     baza_mp4 = tmp / "baza.mp4"
     uruchom(["ffmpeg", "-y", "-v", "error", *wej, "-filter_complex", ";".join(fv + fa), "-map", "[vout]", "-map", "[aout]",
              "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-c:a", "pcm_s16le", str(baza_mp4.with_suffix(".mov"))], cwd=SILNIK / "modele")
-    orb = [e for e in elementy if e["typ"] == "orbita" and e.get("y") is None and R.get("typ") != "spacer"]
+    orb = [e for e in elementy if e["typ"] == "orbita" and e.get("y") is None and e.get("uklad") != "rzedy" and R.get("typ") != "spacer"]
     if orb:  # orbita wokół głowy: pozycja twarzy z gotowego obrazu, żeby karty z przodu szły pod brodą, nigdy przez twarz
         bx = twarz_box(baza_mp4.with_suffix(".mov"), [t for e in orb for t in (e["od"] + 0.2, (e["od"] + e["do"]) / 2, e["do"] - 0.2)])
         if bx:

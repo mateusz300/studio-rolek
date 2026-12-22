@@ -222,7 +222,8 @@ def utworz(dane):
         "styl": dane.get("styl", "kinowy"), "kolor_akcent": dane.get("kolor_akcent", ""),
         "oferta": dane.get("oferta", {}), "scenariusz": dane.get("scenariusz", {"tryb": "nagranie", "sceny": []}),
         "firma": dane.get("firma", "claude"), "model": dane.get("model", "opus"), "effort": dane.get("effort", "medium"), "tryb_pracy": dane.get("tryb_pracy", "kontrolne"),
-        "orbita": "tak" if dane.get("orbita") == "tak" else "bez",
+        "orbita": dane.get("orbita") if dane.get("orbita") in ("tak", "rzedy2", "rzedy3") else "bez",
+        "karty_zrodlo": dane.get("karty_zrodlo") or "mieszkania",
         "pliki": {"nagranie": None, "ujecia": [], "lektor": None, "muzyka": None},
         "etapy": {e: {"stan": "czeka"} for e in ETAPY}, "stan": "szkic", "czeka_od": None, "notatka": "", "poprawki": [], "wersje": [],
     }
@@ -478,9 +479,9 @@ def krok_plan(rid):
     if not (f / "plan.json").exists():
         slowa = czytaj(f / "slowa.json") if m["rodzaj"] != "spacer" else czytaj(f / "slowa_lektor.json")
         uj = czytaj(f / "ujecia.json")
-        if m["rodzaj"] != "spacer" and m.get("orbita") == "tak":  # efekt na wybrane rolki, nie na każdą
+        if m["rodzaj"] != "spacer" and m.get("orbita") in ("tak", "rzedy2", "rzedy3"):  # efekt na wybrane rolki, nie na każdą
             try:
-                m["_orbita_karty"] = karty_orbity()
+                m["_orbita_karty"] = karty_orbity(9 if m["orbita"] == "rzedy3" else 6, m.get("karty_zrodlo"))
             except Exception as ex:
                 log(rid, f"Orbita: nie czytam B-rollu ({ex})")
         plan = P.plan_ekranow(m, uj, slowa)
@@ -1050,7 +1051,8 @@ class H(BaseHTTPRequestHandler):
 
 # ---------------------------------------------------------------- B-roll: stały folder z klipami, które SR sam ogląda i wstawia do rolek
 KATEGORIE_BROLL = {"mieszkania": "Mieszkania (pokoje, detale, widoki)", "ja": "Ja (przejścia, gesty, spacer)",
-                   "miasto": "Miasto i okolica", "ekran": "Nagrania ekranu (np. przewijanie Instagrama)"}
+                   "miasto": "Miasto i okolica", "ekran": "Nagrania ekranu (np. przewijanie Instagrama)",
+                   "moje_rolki": "Moje rolki (np. fragmenty, w których jestem ekspertem)"}
 ROZSZ_WIDEO = (".mp4", ".mov", ".m4v", ".mkv")
 ZAMEK_BROLL = threading.Lock()
 
@@ -1070,7 +1072,11 @@ def indeks_broll():
 def stan_broll():
     b = folder_broll(); ix = indeks_broll()
     klipy = sorted(ix.values(), key=lambda k: (k.get("kategoria", ""), -(k.get("ladnosc") or 0)))
-    return {"folder": str(b), "kategorie": KATEGORIE_BROLL, "klipy": klipy, "stan": czytaj(b / "_sr" / "stan.json", {}) or {}}
+    foldery = {}
+    for k in klipy:  # źródła kart: kategoria i jej podfoldery (np. mieszkania/Kolejowa)
+        for z in [k.get("kategoria")] + ([k["kategoria"] + "/" + k["podfolder"]] if k.get("podfolder") else []):
+            foldery[z] = foldery.get(z, 0) + 1
+    return {"folder": str(b), "kategorie": KATEGORIE_BROLL, "klipy": klipy, "foldery": foldery, "stan": czytaj(b / "_sr" / "stan.json", {}) or {}}
 
 
 def start_skanu_broll(d=None):
@@ -1096,6 +1102,10 @@ def skanuj_broll(firma="claude"):
                 klucze[f"{rel}|{s.st_size}|{int(s.st_mtime)}"] = (p, rel)
             for k in [k for k in ix if k not in klucze]:
                 del ix[k]
+            for v in ix.values():  # klipy zindeksowane starszą wersją: kategoria i podfolder z ścieżki
+                cz = v["plik"].split("/")
+                v["kategoria"] = cz[0] if len(cz) > 1 and cz[0] in KATEGORIE_BROLL else "inne"
+                v["podfolder"] = cz[1] if len(cz) > 2 else ""
             nowe = [k for k in klucze if k not in ix]
             for i, k in enumerate(nowe, 1):
                 p, rel = klucze[k]
@@ -1114,7 +1124,9 @@ def skanuj_broll(firma="claude"):
                     continue
                 subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(min(1.0, (inf.get("czas") or 2) / 2)), "-i", str(cel), "-frames:v", "1", "-q:v", "4",
                                 str(cel.with_suffix(".jpg"))], capture_output=True, **UKRYJ)
-                ix[k] = {"klucz": k, "plik": rel, "kategoria": rel.split("/")[0] if "/" in rel and rel.split("/")[0] in KATEGORIE_BROLL else "inne",
+                cz = rel.split("/")
+                ix[k] = {"klucz": k, "plik": rel, "kategoria": cz[0] if len(cz) > 1 and cz[0] in KATEGORIE_BROLL else "inne",
+                         "podfolder": cz[1] if len(cz) > 2 else "",
                          "podglad": f"podglad/{cel.name}", "miniatura": f"podglad/{cel.with_suffix('.jpg').name}", "dlugosc": inf.get("czas"),
                          "fps": inf.get("fps"), "hdr": bool(inf.get("hdr")), "dodano": teraz()}
             do_oceny = [k for k, v in ix.items() if "od" not in v]
@@ -1156,10 +1168,11 @@ def otworz_folder_broll():
     return {"ok": True, "folder": str(b)}
 
 
-def karty_orbity(n=6):
-    """Do orbity w hooku: najładniejsze, stabilne klipy mieszkań, każdy z innego pomieszczenia (gdy się da)."""
-    b = folder_broll()
-    kl = [k for k in indeks_broll().values() if k.get("kategoria") == "mieszkania" and (b / "_sr" / k.get("podglad", "-")).exists()
+def karty_orbity(n=6, zrodlo="mieszkania"):
+    """Karty do orbity/rzędów: najładniejsze, stabilne klipy z wybranego źródła (kategoria albo jej podfolder, np. mieszkania/Kolejowa),
+    każdy z innego pomieszczenia (gdy się da)."""
+    b = folder_broll(); zrodlo = (zrodlo or "mieszkania").strip("/")
+    kl = [k for k in indeks_broll().values() if (k["plik"].startswith(zrodlo + "/")) and (b / "_sr" / k.get("podglad", "-")).exists()
           and (k.get("drgania") or 0) <= 3.8 and (k.get("drgania_max") or 0) <= 15 and "nieostre" not in (k.get("uwagi") or [])]
     kl.sort(key=lambda k: -((k.get("ladnosc") or 5) + (k.get("ocena_tech") or 50) / 20))
     wyb, pom = [], set()
@@ -1172,7 +1185,9 @@ def karty_orbity(n=6):
         if k not in wyb:
             wyb.append(k)
     # lekka kopia SDR 540x960 wystarcza do kart 180x320 i nie wymaga przeliczania 4K HDR przy renderze
-    return [{"plik": str(b / "_sr" / k["podglad"]), "od": round(float(k.get("od") or 0), 2)} for k in wyb[:n]]
+    # w moich rolkach początek to zwykle hook z tekstem: bierzemy środek klipu
+    od = lambda k: max(0.0, (k.get("dlugosc") or 3) / 2 - 0.75) if k.get("kategoria") == "moje_rolki" else float(k.get("od") or 0)
+    return [{"plik": str(b / "_sr" / k["podglad"]), "od": round(od(k), 2)} for k in wyb[:n]]
 
 
 # ---------------------------------------------------------------- Inspiracje: analiza cudzych rolek i wzory viralowości
