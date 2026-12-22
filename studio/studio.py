@@ -1108,9 +1108,14 @@ def skanuj_broll(firma="claude"):
                 v["kategoria"] = cz[0] if len(cz) > 1 and cz[0] in KATEGORIE_BROLL else "inne"
                 v["podfolder"] = cz[1] if len(cz) > 2 else ""
             nowe = [k for k in klucze if k not in ix]
+            t0 = time.time()
             for i, k in enumerate(nowe, 1):
                 p, rel = klucze[k]
-                ustaw(stan="pracuje", co=f"Kopia podglądowa {i}/{len(nowe)}: {p.name}")
+                zost = ""
+                if i > 2:  # szacunek z dotychczasowego tempa (4K HDR liczy się dłużej niż 1080p)
+                    m = round((time.time() - t0) / (i - 1) * (len(nowe) - i + 1) / 60)
+                    zost = f" · zostało ok. {m} min" if m >= 1 else " · zostało mniej niż minuta"
+                ustaw(stan="pracuje", co=f"Kopia podglądowa {i}/{len(nowe)}: {p.name}{zost}")
                 nazwa = re.sub(r"[^\w.-]+", "_", rel.rsplit(".", 1)[0])[:80]
                 cel = sr / "podglad" / f"{nazwa}.mp4"
                 inf = info_pliku(p)
