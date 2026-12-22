@@ -522,7 +522,7 @@ def plan_ekranow(m, uj, slowa):
                   "dlaczego": "Pierwsze 1,5 s decyduje, czy ktoś zostanie. Teza od razu, dużym napisem.", "kadr": "blisko", "elementy": [e_hook]})
     karty = m.get("_orbita_karty") or []
     if len(karty) >= 4:  # pokaz mieszkania zaraz po tezie: karty z Twoich klipów krążą wokół Ciebie (tył za Tobą, przód pod brodą)
-        orb_do = min(hook_do + 2.6, koniec - 4)
+        orb_do = min(hook_do + 3.6, koniec - 4)  # Mateusz 22.12: karty o sekundę dłużej
         if orb_do - hook_do >= 1.5:
             rz = {"rzedy2": 2, "rzedy3": 3}.get(m.get("orbita"))
             if rz and len(karty) >= rz * 3:
@@ -593,8 +593,13 @@ def plan_ekranow(m, uj, slowa):
                   "elementy": [el(typ="cta", od=z(cta_od), do="koniec", tekst=cta, podtekst=o.get("cta_podtekst") or "Wyślę plan i szczegóły")]})
     globalne = [el(typ="pasek_postepu", od=0, do="koniec")]
     slowo_cta = re.search(r"\*([^*]+)\*", cta)
-    if slowo_cta:  # mały baner przez całą rolkę: „Napisz SŁOWO w komentarzu” (wzór @edita.visuals, komentarze nakręcają zasięg)
-        globalne.append(el(typ="baner_cta", od=z(hook_do + 0.3), do=z(cta_od), tekst=f"Napisz *{slowo_cta.group(1)}* w komentarzu"))
+    if slowo_cta:  # mały baner „Napisz SŁOWO w komentarzu” tylko w dwóch momentach (Mateusz 22.12: nie przez cały film, bo spycha napisy):
+        # raz na 3 s w pierwszej części rolki (po kartach) i raz przed końcówką
+        tb = f"Napisz *{slowo_cta.group(1)}* w komentarzu"
+        a1 = hook_do + (4.4 if m.get("orbita", "bez") != "bez" else 1.5)
+        if a1 + 3 < cta_od - 6:
+            globalne.append(el(typ="baner_cta", od=z(a1), do=z(a1 + 3), tekst=tb))
+        globalne.append(el(typ="baner_cta", od=z(max(hook_do + 0.3, cta_od - 4)), do=z(cta_od), tekst=tb))
     if o.get("lokalizacja"):
         globalne.append(el(typ="etykieta", od=z(hook_do + 0.1), do=z(min(cta_od, hook_do + 3.2)), tekst=o["lokalizacja"], ikona="map-pin", top=330))
     pomysl = ("Mówisz do kamery, a obraz żyje co 1,5–3 s: przybliżenia na cięciach, plansze z liczbami oferty, napisy po 1–2 słowa. "
@@ -732,7 +737,7 @@ Typy elementów silnika: hook(tekst,podtekst), etykieta(tekst,opis,ikona), param
 cta(tekst,podtekst), znak, winieta(pozycja,sila), duzy(tekst z | między liniami, nad, rozmiar, top, warstwa:"za", jasne_linie),
 naklejka(tekst,ikona,x,top), karta_info(tytul,opis,ikona,top,obrot), wyszukiwarka(tekst), lista(tytul,punkty:[{{tekst,od,ikona}}],podswietl_aktualny),
 slowo(tekst,podpis), pasek_postepu, emoji(emoji,x,top,rozmiar: samo animowane emoji),
-baner_cta(tekst: mała pigułka na dole przez całą rolkę, np. "Napisz *MIESZKANIE* w komentarzu"; top domyślnie 1470, pod napisami),
+baner_cta(tekst: mała pigułka na dole, najwyżej 2 razy po 3–4 s, nigdy przez całą rolkę, np. "Napisz *MIESZKANIE* w komentarzu"; top domyślnie 1470, pod napisami),
 przelaczniki(tytul, punkty:[{{tekst,od}}], miejsce: karta jak w iPhonie, przełączniki włączają się po kolei; do atutów typu balkon, garaż, winda),
 karta_licznik(etykieta, wartosc: liczba, jednostka, wykres: [liczby do wykresu liniowego, opcjonalnie], podpis, miejsce: karta z matowego szkła, liczba odlicza się od zera).
 Animacje: naklejka, karta_info i etykieta mogą mieć pole "emoji" zamiast "ikona" (animowane emoji, żywsze niż ikona; ikony Lucide też same się rysują).
