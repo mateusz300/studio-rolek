@@ -82,7 +82,7 @@ async function biblioteka() {
 async function nowa() {
   const [st, fi] = await Promise.all([style(), firmy()]);
   const F = { tytul: "", rodzaj: "kamera", format: "9:16", styl: "kinowy", kolor_akcent: "", oferta: { cena: "", metraz: "", pokoje: "", pietro: "", lokalizacja: "", cta: "Napisz OFERTA", atuty: ["", "", ""] },
-    scenariusz: { tryb: "nagranie", sceny: [] }, firma: fi.claude?.dostepny || !(fi.gpt?.dostepny || fi.gemini?.dostepny) ? "claude" : (fi.gpt?.dostepny ? "gpt" : "gemini"), model: "", effort: "medium", tryb_pracy: "kontrolne",
+    scenariusz: { tryb: "nagranie", sceny: [] }, firma: fi.claude?.dostepny || !(fi.gpt?.dostepny || fi.gemini?.dostepny) ? "claude" : (fi.gpt?.dostepny ? "gpt" : "gemini"), model: "", effort: "medium", tryb_pracy: "kontrolne", orbita: "bez",
     pliki: { nagranie: null, ujecia: [], lektor: null, muzyka: null } };
   F.model = fi[F.firma].modele[0][0];
   const zs = JSON.parse(sessionStorage.getItem("sr_skrypt") || "null");
@@ -112,7 +112,8 @@ async function nowa() {
       <div class="wiersz">${F.oferta.atuty.map((a, i) => pole("oferta.atuty." + i, `Atut ${i + 1}`, a, "1 1 160px", ["taras 12 m²", "metro 5 min", "po remoncie"][i])).join("")}</div></section>
     <section class="karta sek"><h2><span class="num">3</span>Styl montażu <span class="dop">${st.length} stylów · <a href="#/style">opisy</a></span></h2>
       <div class="style">${st.map(s => `<button type="button" class="styl ${s.id === F.styl ? "akt" : ""}" data-p="styl" data-v="${s.id}"><b>${esc(s.nazwa)}</b><span>${esc(s.opis)}</span><span class="etyk">${esc(s.stan)}</span></button>`).join("")}</div>
-      <div class="wiersz" style="font-size:13px">Kolor akcentu <input type="color" data-f="kolor_akcent" value="${F.kolor_akcent || st.find(s => s.id === F.styl)?.akcent || "#C8A46A"}" aria-label="Kolor akcentu" style="width:44px;height:32px;border:1px solid var(--linia2);border-radius:8px;padding:2px"></div></section>
+      <div class="wiersz" style="font-size:13px">Kolor akcentu <input type="color" data-f="kolor_akcent" value="${F.kolor_akcent || st.find(s => s.id === F.styl)?.akcent || "#C8A46A"}" aria-label="Kolor akcentu" style="width:44px;height:32px;border:1px solid var(--linia2);border-radius:8px;padding:2px"></div>
+      ${sp ? "" : `<div class="pole">Karty z mieszkaniami krążące wokół Ciebie po hooku (z folderu B-roll)${pig("orbita", [["bez", "Nie w tej rolce"], ["tak", "Tak, w tej rolce"]], F.orbita)}<span class="maly-tekst">Mocny efekt, ale co kilka rolek, nie w każdej. Potrzebuje min. 4 stabilnych klipów w B-roll/mieszkania.</span></div>`}</section>
     ${pr ? `<section class="karta sek"><h2><span class="num">4</span>Bez lektora</h2><p class="maly-tekst">Same ujęcia i muzyka. Cięcia wpadną równo w rytm muzyki, tempo wybierzesz na etapie cięcia. Ujęcia ułóż jak we wzorach: najładniejsze na start, salon i kuchnia, detale co 2–3 ujęcia, sypialnia, łazienka, na koniec balkon albo dron.</p></section>` : `<section class="karta sek"><h2><span class="num">4</span>${sp ? "Tekst lektora" : "Scenariusz"}</h2>
       <div class="wiersz">${sp ? radio("scen", "nagranie", "Napisze automat z oferty", "60–90 słów na 30 s. Dostaniesz go do akceptacji, potem nagrywasz telefonem.", F.scenariusz.tryb !== "mam") + radio("scen", "mam", "Mam swój tekst", "Wklejasz tekst, który przeczytasz.", F.scenariusz.tryb === "mam")
         : radio("scen", "nagranie", "Bez scenariusza", "Mówisz swobodnie. Automat wybierze ostatnie udane podejścia i wytnie pomyłki.", F.scenariusz.tryb !== "mam") + radio("scen", "mam", "Mam scenariusz", "Wklejasz, co mówisz. Pomaga wybrać dobre podejścia.", F.scenariusz.tryb === "mam")}</div>

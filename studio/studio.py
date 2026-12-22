@@ -222,6 +222,7 @@ def utworz(dane):
         "styl": dane.get("styl", "kinowy"), "kolor_akcent": dane.get("kolor_akcent", ""),
         "oferta": dane.get("oferta", {}), "scenariusz": dane.get("scenariusz", {"tryb": "nagranie", "sceny": []}),
         "firma": dane.get("firma", "claude"), "model": dane.get("model", "opus"), "effort": dane.get("effort", "medium"), "tryb_pracy": dane.get("tryb_pracy", "kontrolne"),
+        "orbita": "tak" if dane.get("orbita") == "tak" else "bez",
         "pliki": {"nagranie": None, "ujecia": [], "lektor": None, "muzyka": None},
         "etapy": {e: {"stan": "czeka"} for e in ETAPY}, "stan": "szkic", "czeka_od": None, "notatka": "", "poprawki": [], "wersje": [],
     }
@@ -477,7 +478,7 @@ def krok_plan(rid):
     if not (f / "plan.json").exists():
         slowa = czytaj(f / "slowa.json") if m["rodzaj"] != "spacer" else czytaj(f / "slowa_lektor.json")
         uj = czytaj(f / "ujecia.json")
-        if m["rodzaj"] != "spacer" and m.get("orbita", "auto") != "bez":
+        if m["rodzaj"] != "spacer" and m.get("orbita") == "tak":  # efekt na wybrane rolki, nie na każdą
             try:
                 m["_orbita_karty"] = karty_orbity()
             except Exception as ex:
