@@ -477,6 +477,11 @@ def krok_plan(rid):
     if not (f / "plan.json").exists():
         slowa = czytaj(f / "slowa.json") if m["rodzaj"] != "spacer" else czytaj(f / "slowa_lektor.json")
         uj = czytaj(f / "ujecia.json")
+        if m["rodzaj"] != "spacer" and m.get("orbita", "auto") != "bez":
+            try:
+                m["_orbita_karty"] = karty_orbity()
+            except Exception as ex:
+                log(rid, f"Orbita: nie czytam B-rollu ({ex})")
         plan = P.plan_ekranow(m, uj, slowa)
         zapisz_json(f / "plan.json", plan)
     zbuduj_rolke(rid)
@@ -978,6 +983,10 @@ class H(BaseHTTPRequestHandler):
             return self._json(koszty())
         if sc == "/api/inspiracje":
             return self._json(lista_inspiracji())
+        if sc == "/api/broll":
+            return self._json(stan_broll())
+        if sc.startswith("/broll/"):
+            return self._plik(bezpiecznie(folder_broll() / "_sr", sc[7:]))
         if sc.startswith("/insp/"):
             iid, _, reszta = sc[6:].partition("/")
             return self._plik(bezpiecznie(folder_insp(iid), reszta))
@@ -1012,6 +1021,10 @@ class H(BaseHTTPRequestHandler):
                 return self._json(utworz(d))
             if u.path == "/api/inspiracje":
                 return self._json(dodaj_inspiracje(d))
+            if u.path == "/api/broll/skanuj":
+                return self._json(start_skanu_broll(d))
+            if u.path == "/api/broll/otworz":
+                return self._json(otworz_folder_broll())
             if u.path == "/api/inspiracje/wzory":
                 return self._json(start_wzorow(d))
             if m_ := re.fullmatch(r"/api/inspiracje/([\w-]+)/liczby", u.path):
@@ -1026,6 +1039,133 @@ class H(BaseHTTPRequestHandler):
         except Exception as ex:
             traceback.print_exc()
             self._json({"blad": str(ex)}, 400)
+
+
+# ---------------------------------------------------------------- B-roll: stały folder z klipami, które SR sam ogląda i wstawia do rolek
+KATEGORIE_BROLL = {"mieszkania": "Mieszkania (pokoje, detale, widoki)", "ja": "Ja (przejścia, gesty, spacer)",
+                   "miasto": "Miasto i okolica", "ekran": "Nagrania ekranu (np. przewijanie Instagrama)"}
+ROZSZ_WIDEO = (".mp4", ".mov", ".m4v", ".mkv")
+ZAMEK_BROLL = threading.Lock()
+
+
+def folder_broll():
+    p = pathlib.Path(K["broll"]) if K.get("broll") else ((repo() or TU.parent) / "broll")
+    for k in KATEGORIE_BROLL:
+        (p / k).mkdir(parents=True, exist_ok=True)
+    (p / "_sr").mkdir(exist_ok=True)
+    return p
+
+
+def indeks_broll():
+    return czytaj(folder_broll() / "_sr" / "indeks.json", {}) or {}
+
+
+def stan_broll():
+    b = folder_broll(); ix = indeks_broll()
+    klipy = sorted(ix.values(), key=lambda k: (k.get("kategoria", ""), -(k.get("ladnosc") or 0)))
+    return {"folder": str(b), "kategorie": KATEGORIE_BROLL, "klipy": klipy, "stan": czytaj(b / "_sr" / "stan.json", {}) or {}}
+
+
+def start_skanu_broll(d=None):
+    if ZAMEK_BROLL.locked():
+        return {"ok": True, "juz": True}
+    threading.Thread(target=skanuj_broll, args=((d or {}).get("firma", "claude"),), daemon=True).start()
+    return {"ok": True}
+
+
+def skanuj_broll(firma="claude"):
+    """Nowe i zmienione klipy z folderu B-roll: lekka kopia 540x960 (z korektą HDR), najlepszy fragment i drgania (selekcja.py),
+    opis kadru przez AI (pomieszczenie, szeroki/detal, ładność). Usunięte z folderu znikają z indeksu."""
+    with ZAMEK_BROLL:
+        b = folder_broll(); sr = b / "_sr"; (sr / "podglad").mkdir(exist_ok=True)
+        stan_p = sr / "stan.json"
+        ustaw = lambda **kw: zapisz_json(stan_p, dict({"kiedy": teraz()}, **kw))
+        try:
+            ix = indeks_broll()
+            pliki = [p for p in b.rglob("*") if p.suffix.lower() in ROZSZ_WIDEO and "_sr" not in p.relative_to(b).parts and not p.name.endswith(".sdr.mp4")]
+            klucze = {}
+            for p in pliki:
+                s = p.stat(); rel = p.relative_to(b).as_posix()
+                klucze[f"{rel}|{s.st_size}|{int(s.st_mtime)}"] = (p, rel)
+            for k in [k for k in ix if k not in klucze]:
+                del ix[k]
+            nowe = [k for k in klucze if k not in ix]
+            for i, k in enumerate(nowe, 1):
+                p, rel = klucze[k]
+                ustaw(stan="pracuje", co=f"Kopia podglądowa {i}/{len(nowe)}: {p.name}")
+                nazwa = re.sub(r"[^\w.-]+", "_", rel.rsplit(".", 1)[0])[:80]
+                cel = sr / "podglad" / f"{nazwa}.mp4"
+                inf = info_pliku(p)
+                baza = "scale=540:960:force_original_aspect_ratio=increase,crop=540:960,fps=30"
+                tm = TONEMAP.replace("zscale=t=linear", f"zscale=tin={inf.get('transfer') or 'arib-std-b67'}:pin=bt2020:min=bt2020nc:t=linear", 1)
+                for vf in ([tm + baza, baza] if inf.get("hdr") else [baza]):
+                    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(p), "-map", "0:v:0", "-an", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
+                                        "-crf", "26", "-g", "15", "-movflags", "+faststart", str(cel)], capture_output=True, **UKRYJ)
+                    if not r.returncode:
+                        break
+                if r.returncode:
+                    continue
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(min(1.0, (inf.get("czas") or 2) / 2)), "-i", str(cel), "-frames:v", "1", "-q:v", "4",
+                                str(cel.with_suffix(".jpg"))], capture_output=True, **UKRYJ)
+                ix[k] = {"klucz": k, "plik": rel, "kategoria": rel.split("/")[0] if "/" in rel and rel.split("/")[0] in KATEGORIE_BROLL else "inne",
+                         "podglad": f"podglad/{cel.name}", "miniatura": f"podglad/{cel.with_suffix('.jpg').name}", "dlugosc": inf.get("czas"),
+                         "fps": inf.get("fps"), "hdr": bool(inf.get("hdr")), "dodano": teraz()}
+            do_oceny = [k for k, v in ix.items() if "od" not in v]
+            if do_oceny:
+                ustaw(stan="pracuje", co=f"Oceniam {len(do_oceny)} klipów (stabilność, ostrość, światło)...")
+                kat = sr / "selekcja"
+                r = subprocess.run([PYTHON, SILNIK / "skrypty" / "selekcja.py", kat, *[sr / ix[k]["podglad"] for k in do_oceny], "--okno", "1.5"],
+                                   cwd=SILNIK, capture_output=True, text=True, encoding="utf-8", errors="replace", **UKRYJ)
+                if r.returncode:
+                    raise RuntimeError("selekcja.py: " + (r.stderr or r.stdout).strip()[-300:])
+                sel = czytaj(kat / "selekcja.json")
+                for k, w in zip(do_oceny, sel["klipy"]):
+                    ix[k].update({x: w[x] for x in ("od", "do", "ocena_tech", "drgania", "drgania_max", "uwagi") if x in w})
+                    ix[k].setdefault("od", 0.0)
+                if polecenie_ai(firma) and sel.get("arkusze"):
+                    ustaw(stan="pracuje", co="AI opisuje kadry (pomieszczenie, ładność)...")
+                    try:
+                        ark = [f"selekcja/{a}" for a in sel["arkusze"]]
+                        pr = P.PROMPT_SELEKCJA.format(pliki=", ".join(ark), numery=", ".join(str(w["nr"]) for w in sel["klipy"] if "od" in w),
+                                                      pomieszczenia=", ".join(P.POMIESZCZENIA))
+                        opis = {int(o["nr"]): o for o in wyciagnij_json(zapytaj_claude(None, pr, "", firma, "medium", obrazy=ark, katalog=sr))
+                                if isinstance(o, dict) and "nr" in o}
+                        for k, w in zip(do_oceny, sel["klipy"]):
+                            ix[k].update({x: opis.get(w["nr"], {})[x] for x in ("pomieszczenie", "typ", "ladnosc", "opis") if x in opis.get(w["nr"], {})})
+                    except Exception as ex:
+                        traceback.print_exc()
+                        ustaw(stan="pracuje", co=f"Opis AI się nie udał ({str(ex)[:120]}), zostaje ocena techniczna.")
+            zapisz_json(sr / "indeks.json", ix)
+            ustaw(stan="gotowe", co=f"{len(ix)} klipów w B-rollu" + (f", {len(nowe)} nowych" if nowe else ""))
+        except Exception as ex:
+            traceback.print_exc()
+            ustaw(stan="blad", co=str(ex)[:300])
+
+
+def otworz_folder_broll():
+    b = folder_broll()
+    if os.name == "nt":
+        os.startfile(str(b))  # noqa: S606 (tylko lokalny folder B-rollu)
+    return {"ok": True, "folder": str(b)}
+
+
+def karty_orbity(n=6):
+    """Do orbity w hooku: najładniejsze, stabilne klipy mieszkań, każdy z innego pomieszczenia (gdy się da)."""
+    b = folder_broll()
+    kl = [k for k in indeks_broll().values() if k.get("kategoria") == "mieszkania" and (b / "_sr" / k.get("podglad", "-")).exists()
+          and (k.get("drgania") or 0) <= 3.8 and (k.get("drgania_max") or 0) <= 15 and "nieostre" not in (k.get("uwagi") or [])]
+    kl.sort(key=lambda k: -((k.get("ladnosc") or 5) + (k.get("ocena_tech") or 50) / 20))
+    wyb, pom = [], set()
+    for k in kl:
+        if k.get("pomieszczenie") not in pom or k.get("pomieszczenie") in (None, "inne"):
+            wyb.append(k); pom.add(k.get("pomieszczenie"))
+    for k in kl:
+        if len(wyb) >= n:
+            break
+        if k not in wyb:
+            wyb.append(k)
+    # lekka kopia SDR 540x960 wystarcza do kart 180x320 i nie wymaga przeliczania 4K HDR przy renderze
+    return [{"plik": str(b / "_sr" / k["podglad"]), "od": round(float(k.get("od") or 0), 2)} for k in wyb[:n]]
 
 
 # ---------------------------------------------------------------- Inspiracje: analiza cudzych rolek i wzory viralowości
@@ -1512,6 +1652,10 @@ def main():
     w = czytaj(INSP / "wzory.json")
     if w and w.get("stan") == "pracuje":
         zapisz_json(INSP / "wzory.json", dict(w, stan="blad", blad="Przerwane zamknięciem Studia."))
+    try:
+        start_skanu_broll()  # nowe klipy wrzucone do folderu B-roll od ostatniego uruchomienia
+    except Exception:
+        traceback.print_exc()
     if K.get("otworz_przegladarke") and "--bez-przegladarki" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:

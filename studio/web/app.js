@@ -36,6 +36,7 @@ async function trasa() {
     else if (h === "/nowa") await nowa();
     else if (h.startsWith("/rolka/")) await rolka(h.split("/")[2]);
     else if (h === "/style") await widokStyle();
+    else if (h === "/broll") await widokBroll();
     else if (h === "/inspiracje" || h.startsWith("/inspiracje/")) await widokInspiracje(h.split("/")[2]);
     else if (h === "/marka") await widokMarka();
     else if (h === "/koszty") await widokKoszty();
@@ -699,6 +700,29 @@ function panelOkladek(m) {
       <label class="pole" style="flex:1 1 180px">Mały napis nad tytułem<input id="okl-n" value="${esc(o.nadtytul || "")}"></label>
       <label class="pole" style="flex:0 1 150px" title="Np. 3.5, 12, 20: sekundy gotowej rolki, z których wziąć kadry. Puste = wybór automatyczny.">Własne kadry [s]<input id="okl-c" placeholder="auto"></label>
       <button class="btn maly" id="okl-nowe" ${o.stan === "pracuje" ? "disabled" : ""}>${lista.length ? "Zrób okładki od nowa" : "Zrób okładki"}</button></div></div>`;
+}
+
+// ------------------------------------------------------------ B-roll: stały folder z klipami
+const POM_N = { lazienka: "łazienka", pokoj: "pokój", ogrod: "ogród", przedpokoj: "przedpokój", zewnatrz: "na zewnątrz" };
+async function widokBroll() {
+  const d = await api("/api/broll"), s = d.stan || {};
+  const ile = k => d.klipy.filter(x => x.kategoria === k).length;
+  const pracuje = s.stan === "pracuje";
+  app.innerHTML = `<h1>B-roll</h1><p class="opis">Wrzucaj klipy do folderu poniżej, do podfolderu, który pasuje. SR sam je obejrzy: znajdzie najlepszy fragment, odrzuci drgające i opisze pomieszczenie. Potem bierze je do rolek, np. karty krążące wokół Ciebie po hooku (z „mieszkania”).</p>
+  <section class="karta sek" style="margin-top:18px"><div class="liczby"><div><span>Folder</span><b class="mono" style="font-size:12px">${esc(d.folder)}</b></div>
+  ${Object.entries(d.kategorie).map(([k, n]) => `<div><span>${esc(k)} · ${esc(n)}</span><b>${ile(k)}</b></div>`).join("")}</div>
+  <div class="wiersz"><button class="btn glowny" id="b-skan" ${pracuje ? "disabled" : ""}>${pracuje ? "Skanuję..." : "Sprawdź nowe klipy"}</button><button class="btn" id="b-otworz">Otwórz folder</button>
+  <span class="maly-tekst">${pracuje ? `<span class="krecik" style="display:inline-block;width:14px;height:14px;vertical-align:middle"></span> ` : ""}${esc(s.co || "Jeszcze nie skanowałem.")}</span></div></section>
+  ${Object.keys(d.kategorie).concat(["inne"]).filter(ile).map(k => `<h2 style="margin:22px 0 10px">${esc(d.kategorie[k] || "Inne")}</h2><div class="siatka">${d.klipy.filter(x => x.kategoria === k).map(x => {
+    const dr = (x.drgania || 0) > 3.8 || (x.drgania_max || 0) > 15;
+    return `<div class="karta kafel"><div class="min"><video src="/broll/${encodeURI(x.podglad)}" poster="/broll/${encodeURI(x.miniatura)}" muted loop playsinline preload="none" style="height:100%;aspect-ratio:9/16;object-fit:cover"></video></div>
+    <div class="tr"><small class="mono">${esc(x.plik.split("/").pop())}</small><b>${esc(x.opis || POM_N[x.pomieszczenie] || x.pomieszczenie || "bez opisu")}</b>
+    <small>${x.pomieszczenie ? esc(POM_N[x.pomieszczenie] || x.pomieszczenie) + " · " : ""}${x.ladnosc ? "ładność " + x.ladnosc + "/10 · " : ""}${x.od != null ? `najlepiej ${String(x.od).replace(".", ",")}–${String(x.do).replace(".", ",")} s` : "czeka na ocenę"}${dr ? ' · <b style="color:var(--czerwony,#B3261E)">drga</b>' : ""}${x.fps >= 49 ? " · 60 kl./s" : ""}</small></div></div>`;
+  }).join("")}</div>`).join("") || `<div class="pusto">Folder jest pusty. Wrzuć klipy do podfolderów i kliknij „Sprawdź nowe klipy”.</div>`}`;
+  $$(".kafel video").forEach(v => { v.parentElement.parentElement.onmouseenter = () => v.play().catch(() => { }); v.parentElement.parentElement.onmouseleave = () => v.pause(); });
+  $("#b-skan").onclick = async () => { await api("/api/broll/skanuj", { method: "POST", body: {} }); widokBroll(); };
+  $("#b-otworz").onclick = async () => { const r = await api("/api/broll/otworz", { method: "POST", body: {} }); toast("Folder: " + r.folder); };
+  if (pracuje) timer = setInterval(async () => { const n = await api("/api/broll").catch(() => null); if (n && n.stan?.stan !== "pracuje") { clearInterval(timer); widokBroll(); } }, 4000);
 }
 
 // ------------------------------------------------------------ inspiracje: analiza cudzych rolek i wzory viralowości
