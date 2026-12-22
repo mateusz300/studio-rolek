@@ -193,6 +193,7 @@ def twarz_box(plik, czasy):
     return float(b[:, 0].min()), float(b[:, 1].min()), float(b[:, 2].max()), float(b[:, 3].max())
 
 
+SZER_KART_KRAG = 230  # krąg: 1,35x większe niż w pierwszej wersji
 SZER_KART_3, SZER_KART_2 = 224, 250  # szerokość karty w rzędach (3 kolumny): ok. 2/3 i 3/4 szerokości ekranu, pokoje czytelne na telefonie
 
 
@@ -400,7 +401,7 @@ def main():
             if k.get("plik"):
                 kat_k = tmp / "orbita" / f"{j}_{k_}"; kat_k.mkdir(parents=True, exist_ok=True)
                 uruchom(["ffmpeg", "-v", "error", "-y", "-ss", f"{float(k.get('od', 0.5)):.2f}", "-t", f"{float(k.get('dlugosc', 1.5)):.2f}",
-                         "-i", str(sdr(sciezka(k["plik"]))), "-vf", "fps=12,scale=270:480:force_original_aspect_ratio=increase,crop=270:480" if e.get("uklad") == "rzedy" else "fps=12,scale=180:320:force_original_aspect_ratio=increase,crop=180:320",
+                         "-i", str(sdr(sciezka(k["plik"]))), "-vf", "fps=12,scale=270:480:force_original_aspect_ratio=increase,crop=270:480" if e.get("uklad") == "rzedy" else "fps=12,scale=270:480:force_original_aspect_ratio=increase,crop=270:480",
                          "-q:v", "4", str(kat_k / "f%02d.jpg")])
                 k["klatki"] = [f.as_uri() for f in sorted(kat_k.glob("f*.jpg"))]
             elif k.get("obraz"):
@@ -562,17 +563,21 @@ def main():
         if bx:
             fx0, fy0, fx1, fy1 = bx
             for e in orb:
-                w_ = e.get("szer", 170); h_ = w_ * 16 / 9
-                przod = max(fy1 + h_ * 0.5 + 40, (R.get("styl_napisow") or {}).get("top", 1060) + 230 + h_ * 0.5 if R.get("napisy") else 0); tyl = max(h_ * 0.5 + 60, fy0 - h_ * 0.3)
-                e.update(x=round((fx0 + fx1) / 2), y=round((przod + tyl) / 2), pochylenie=round((przod - tyl) / 2),
-                         promien=round(max(360, (fx1 - fx0) / 2 + w_ * 0.55 + 70)))
+                # Krąg na wysokości głowy (test 22.12: pod brodą wchodził na napisy i pasek CTA). Lekko pochylony,
+                # cały nad napisami; z przodu karta znika, zanim wejdzie na twarz (strona dostaje ramkę twarzy).
+                w_ = e.get("szer", SZER_KART_KRAG); h_ = w_ * 16 / 9
+                top_n = (R.get("styl_napisow") or {}).get("top", 1060) if R.get("napisy") else 1400
+                cy = (fy0 + fy1) / 2 - 0.15 * (fy1 - fy0)
+                B = max(40, min(140, top_n - 30 - h_ * 0.53 - cy, cy - h_ * 0.5 - 230))
+                e.update(x=round((fx0 + fx1) / 2), y=round(cy), pochylenie=round(B), szer=w_,
+                         promien=round(max(330, min(440, (fx1 - fx0) / 2 + w_ * 0.5 + 60))), twarz=[round(v) for v in bx])
             for plik_os in (tmp / "os.json", tmp / "os_za.json"):
                 if plik_os.exists():
                     o_ = json.loads(plik_os.read_text(encoding="utf-8"))
                     for e2 in o_.get("elementy", []):
                         if e2.get("typ") == "orbita":
                             src_ = next((e for e in orb if e.get("_id") == e2.get("_id") and e["od"] == e2["od"]), orb[0])
-                            e2.update({k: src_[k] for k in ("x", "y", "pochylenie", "promien")})
+                            e2.update({k: src_[k] for k in ("x", "y", "pochylenie", "promien", "szer", "twarz")})
                     plik_os.write_text(json.dumps(o_, ensure_ascii=False, indent=1), encoding="utf-8")
     print("2/4 render nakładek HTML...", kiedy(), flush=True)
     subprocess.run([node, str(render), str(tmp / "os.json"), str(tmp / "kl")], check=True, cwd=SILNIK)
