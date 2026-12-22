@@ -193,6 +193,9 @@ def twarz_box(plik, czasy):
     return float(b[:, 0].min()), float(b[:, 1].min()), float(b[:, 2].max()), float(b[:, 3].max())
 
 
+SZER_KART_3, SZER_KART_2 = 224, 250  # szerokość karty w rzędach (3 kolumny): ok. 2/3 i 3/4 szerokości ekranu, pokoje czytelne na telefonie
+
+
 def przesun_kadr(mov, rzedy):
     """Karty w rzędach nad głową: robi im miejsce. Tryb elementu „kadr”: auto (domyślnie: tylko gdy głowa wchodzi pod siatkę),
     zsun (płynnie zsuwa kadr w dół, górę wypełnia rozmyta kopia ujęcia), pomniejsz (kadr maleje jak okno na dole), bez.
@@ -202,7 +205,7 @@ def przesun_kadr(mov, rzedy):
         k = e.get("kadr", "auto")
         if k == "bez":
             continue
-        rz = int(e.get("rzedy", 2)); w = e.get("szer") or (160 if rz >= 3 else 196); h = round(w * 4 / 3)
+        rz = int(e.get("rzedy", 2)); w = e.get("szer") or (SZER_KART_3 if rz >= 3 else SZER_KART_2); h = round(w * 4 / 3)
         dol = (e.get("top") or 230) + rz * h + (rz - 1) * 22  # dolna krawędź siatki
         bx = twarz_box(mov, [e["od"] + 0.1, (e["od"] + e["do"]) / 2, e["do"] - 0.1])
         glowa = (bx[1] - 0.3 * (bx[3] - bx[1])) if bx else 600  # czubek głowy (twarz bez włosów + zapas)
@@ -220,8 +223,11 @@ def przesun_kadr(mov, rzedy):
     P = f"(({U})*({U})*(3-2*({U})))"
     tlo = "[0:v]split[a][b];[b]scale=270:480,gblur=sigma=10,scale=1080:1920,eq=brightness=-0.06[tl];"
     if tryb == "pomniejsz":
-        graf = tlo + (f"[a]scale=w='trunc(1080*(1-{1 - S:.3f}*{P})/2)*2':h='trunc(1920*(1-{1 - S:.3f}*{P})/2)*2':eval=frame[fg];"
-                      f"[tl][fg]overlay=x='(W-w)/2':y='H-h':eval=frame,format=yuv420p[v]")
+        # zmienny rozmiar klatki dopełniony przezroczystym pad do stałego 1080x1920: overlay w nowszym ffmpeg (Windows)
+        # nie przelicza pozycji przy zmianie rozmiaru wejścia i okno uciekało w prawo
+        graf = tlo + (f"[a]scale=w='trunc(1080*(1-{1 - S:.3f}*{P})/2)*2':h='trunc(1920*(1-{1 - S:.3f}*{P})/2)*2':eval=frame,format=yuva420p,"
+                      f"pad=w=1080:h=1920:x='(ow-iw)/2':y='oh-ih':color=black@0:eval=frame[fg];"
+                      f"[tl][fg]overlay=x=0:y=0,format=yuv420p[v]")
     else:
         graf = tlo + f"[tl][a]overlay=x=0:y='{D:.0f}*{P}':eval=frame,format=yuv420p[v]"
     tmp_mov = pathlib.Path(mov).with_name("baza_przes.mov")

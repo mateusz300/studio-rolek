@@ -301,7 +301,7 @@ const TYPY = {
   },
   orbita_rzedy(el, d) {  // ta sama orbita, ale karty w rzędach nad głową (za postacią): {"uklad":"rzedy","rzedy":2,"kolumny":3,"top":230}
     const K = el.kolumny ?? 3, Rz = el.rzedy ?? Math.ceil(el.karty.length / K), gap = 22;
-    const w = el.szer ?? (Rz >= 3 ? 160 : 196), h = Math.round(w * 4 / 3), x0 = (el.x ?? 540) - (K * w + (K - 1) * gap) / 2, y0 = el.top ?? 230;
+    const w = el.szer ?? (Rz >= 3 ? 224 : 250)  /* jak SZER_KART_* w montuj.py */, h = Math.round(w * 4 / 3), x0 = (el.x ?? 540) - (K * w + (K - 1) * gap) / 2, y0 = el.top ?? 230;
     const karty = el.karty.slice(0, K * Rz).map((k, i) => { const c = document.createElement("div"); c.className = "k"; c.style.width = w + "px"; c.style.height = h + "px";
       const kl = k.klatki || (k.obraz ? [k.obraz] : []); c.innerHTML = kl.map(u => `<img src="${esc(u)}">`).join(""); d.appendChild(c);
       return { c, img: [...c.children], x: x0 + (i % K) * (w + gap), y: y0 + Math.floor(i / K) * (h + gap), i }; });
