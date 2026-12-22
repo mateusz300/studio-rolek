@@ -169,6 +169,30 @@ def poziomy(plik, od, do):
     return f"colorlevels=rimin={imin:.3f}:gimin={imin:.3f}:bimin={imin:.3f}:rimax={imax:.3f}:gimax={imax:.3f}:bimax={imax:.3f},"
 
 
+def twarz_box(plik, czasy):
+    """Wspólny prostokąt twarzy [px w kadrze 1080x1920] z kilku chwil nagrania (MediaPipe Face Landmarker). None, gdy brak twarzy."""
+    try:
+        import numpy as np, mediapipe as mp
+    except ImportError:
+        return None
+    tw = mp.tasks.vision.FaceLandmarker.create_from_options(mp.tasks.vision.FaceLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(model_asset_path=str(SILNIK / "modele" / "face_landmarker.task")), num_faces=1))
+    pudla = []
+    for t in czasy:
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0, t):.3f}", "-i", str(plik), "-frames:v", "1", "-vf", "scale=540:960",
+                            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+        if len(r) < 540 * 960 * 3:
+            continue
+        w = tw.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.frombuffer(r[:540 * 960 * 3], np.uint8).reshape(960, 540, 3).copy()))
+        if w.face_landmarks:
+            pk = np.array([[q.x, q.y] for q in w.face_landmarks[0]])
+            pudla.append([pk[:, 0].min() * 1080, pk[:, 1].min() * 1920, pk[:, 0].max() * 1080, pk[:, 1].max() * 1920])
+    if not pudla:
+        return None
+    b = np.array(pudla)
+    return float(b[:, 0].min()), float(b[:, 1].min()), float(b[:, 2].max()), float(b[:, 3].max())
+
+
 def dlugosc(plik):
     return float(uruchom(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(plik)]).stdout)
 
@@ -319,8 +343,35 @@ def main():
         while KOLEJ[k_m % 3] == ostatnie: k_m += 1
         e["miejsce"] = ostatnie = KOLEJ[k_m % 3]; k_m += 1
 
+    # Orbita: z każdego klipu karty wycinamy raz krótką pętlę małych klatek (12 kl./s, 180x320), strona tylko je przełącza.
+    # W rolce z osobą orbita idzie dwiema warstwami: tylna połowa za postacią (maska), przednia przed nią.
+    lista_el = []
+    for j, e in enumerate(R.get("elementy", [])):
+        if e.get("typ") != "orbita":
+            lista_el.append(e); continue
+        e = dict(e); karty = []
+        for k_, k in enumerate(e.get("karty", [])):
+            k = dict(k)
+            if k.get("plik"):
+                kat_k = tmp / "orbita" / f"{j}_{k_}"; kat_k.mkdir(parents=True, exist_ok=True)
+                uruchom(["ffmpeg", "-v", "error", "-y", "-ss", f"{float(k.get('od', 0.5)):.2f}", "-t", f"{float(k.get('dlugosc', 1.5)):.2f}",
+                         "-i", str(sdr(sciezka(k["plik"]))), "-vf", "fps=12,scale=180:320:force_original_aspect_ratio=increase,crop=180:320",
+                         "-q:v", "4", str(kat_k / "f%02d.jpg")])
+                k["klatki"] = [f.as_uri() for f in sorted(kat_k.glob("f*.jpg"))]
+            elif k.get("obraz"):
+                k["obraz"] = sciezka(k["obraz"]).as_uri()
+            if k.get("klatki") or k.get("obraz"):
+                karty.append(k)
+        if not karty:
+            continue
+        e["karty"] = karty
+        if R.get("typ") == "spacer" or e.get("warstwa") == "przod":
+            lista_el.append(e)
+        else:
+            lista_el += [dict(e, warstwa="za", polowa="tyl"), dict(e, polowa="przod")]
+
     elementy = []
-    for e in R.get("elementy", []):
+    for e in lista_el:
         wstaw_ikony(e)
         e = dict(e); e["od"] = czas(e.get("od", 0)); e["do"] = czas(e.get("do", "koniec"))
         if isinstance(e.get("punkty"), list):  # czasy pojedynczych punktów listy też mogą być "z47.5" / "u3+0.2"
@@ -448,6 +499,24 @@ def main():
     baza_mp4 = tmp / "baza.mp4"
     uruchom(["ffmpeg", "-y", "-v", "error", *wej, "-filter_complex", ";".join(fv + fa), "-map", "[vout]", "-map", "[aout]",
              "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-c:a", "pcm_s16le", str(baza_mp4.with_suffix(".mov"))], cwd=SILNIK / "modele")
+    orb = [e for e in elementy if e["typ"] == "orbita" and e.get("y") is None and R.get("typ") != "spacer"]
+    if orb:  # orbita wokół głowy: pozycja twarzy z gotowego obrazu, żeby karty z przodu szły pod brodą, nigdy przez twarz
+        bx = twarz_box(baza_mp4.with_suffix(".mov"), [t for e in orb for t in (e["od"] + 0.2, (e["od"] + e["do"]) / 2, e["do"] - 0.2)])
+        if bx:
+            fx0, fy0, fx1, fy1 = bx
+            for e in orb:
+                w_ = e.get("szer", 170); h_ = w_ * 16 / 9
+                przod = max(fy1 + h_ * 0.5 + 40, (R.get("styl_napisow") or {}).get("top", 1060) + 230 + h_ * 0.5 if R.get("napisy") else 0); tyl = max(h_ * 0.5 + 60, fy0 - h_ * 0.3)
+                e.update(x=round((fx0 + fx1) / 2), y=round((przod + tyl) / 2), pochylenie=round((przod - tyl) / 2),
+                         promien=round(max(360, (fx1 - fx0) / 2 + w_ * 0.55 + 70)))
+            for plik_os in (tmp / "os.json", tmp / "os_za.json"):
+                if plik_os.exists():
+                    o_ = json.loads(plik_os.read_text(encoding="utf-8"))
+                    for e2 in o_.get("elementy", []):
+                        if e2.get("typ") == "orbita":
+                            src_ = next((e for e in orb if e.get("_id") == e2.get("_id") and e["od"] == e2["od"]), orb[0])
+                            e2.update({k: src_[k] for k in ("x", "y", "pochylenie", "promien")})
+                    plik_os.write_text(json.dumps(o_, ensure_ascii=False, indent=1), encoding="utf-8")
     print("2/4 render nakładek HTML...", kiedy(), flush=True)
     subprocess.run([node, str(render), str(tmp / "os.json"), str(tmp / "kl")], check=True, cwd=SILNIK)
     baza_mov = str(baza_mp4.with_suffix(".mov"))

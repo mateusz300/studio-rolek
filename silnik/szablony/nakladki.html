@@ -201,6 +201,12 @@
   .szklo .w small { font-size: .45em; margin-left: 10px; letter-spacing: 0; }
   .szklo svg { display: block; width: 100%; height: 150px; margin-top: 16px; overflow: visible; }
   .szklo .pod { font: 600 26px/1.2 var(--f-tekst); margin-top: 10px; opacity: .9; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+
+  /* Orbita: karty z kadrami pokoi krążą wokół głowy (tył za postacią, przód nisko przed piersią, nigdy na twarzy) */
+  .orbita { left: 0; top: 0; width: 1080px; height: 1920px; }
+  .orbita .k { position: absolute; left: 0; top: 0; border-radius: 18px; overflow: hidden; border: 4px solid rgba(255,255,255,.92);
+    box-shadow: 0 18px 40px rgba(0,0,0,.35); background: #222; transform-origin: center center; }
+  .orbita .k img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
 </style>
 </head>
 <body>
@@ -270,6 +276,28 @@ function rysowanaIkona(kontener) {
 }
 
 const TYPY = {
+  orbita(el) {  // {"typ":"orbita","karty":[{"klatki":[url...]} | {"obraz":url}],"x":540,"y":600,"promien":430,"pochylenie":380,"polowa":"tyl|przod"}
+    const d = document.createElement("div"); d.className = "el orbita";
+    const N = el.karty.length, w = el.szer ?? 170, h = Math.round(w * 16 / 9), cx = el.x ?? 540, cy = el.y ?? 600, R = el.promien ?? 430, B = el.pochylenie ?? 380;
+    const karty = el.karty.map(k => { const c = document.createElement("div"); c.className = "k"; c.style.width = w + "px"; c.style.height = h + "px";
+      const kl = k.klatki || (k.obraz ? [k.obraz] : []); c.innerHTML = kl.map(u => `<img src="${esc(u)}">`).join(""); d.appendChild(c); return { c, img: [...c.children] }; });
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.7, 0.5); d.style.opacity = s.widoczny ? 1 : 0;
+      if (!s.widoczny) return;
+      const tt = t - el.od, a0 = tt * (el.predkosc ?? 0.9) + (1 - s.pIn) * -1.6, rr = R * (0.25 + 0.75 * s.pIn) * (1 + (1 - s.pOut) * 0.6);
+      karty.forEach((k, i) => {
+        const th = a0 + 2 * Math.PI * i / N, z = Math.sin(th);
+        const widac = el.polowa === "tyl" ? z < 0 : el.polowa === "przod" ? z >= 0 : true;
+        k.c.style.display = widac ? "block" : "none"; if (!widac) return;
+        const x = cx + rr * Math.cos(th) - w / 2, y = cy + B * z * (0.3 + 0.7 * s.pIn) - h / 2, sk = (0.72 + 0.34 * (z + 1) / 2) * (0.6 + 0.4 * s.pIn);
+        k.c.style.zIndex = String(Math.round(z * 100) + 200);
+        k.c.style.transform = `translate(${x}px, ${y}px) perspective(900px) rotateY(${Math.cos(th) * -38}deg) scale(${sk})`;
+        k.c.style.opacity = String(Math.min(s.pIn, s.pOut) * (0.75 + 0.25 * (z + 1) / 2));
+        const nr = k.img.length > 1 ? Math.floor(tt * (el.fps_kart ?? 12)) % k.img.length : 0;
+        k.img.forEach((im, j) => { im.style.display = j === nr ? "block" : "none"; });
+      });
+    } };
+  },
   baner_cta(el) {  // {"typ":"baner_cta","tekst":"Napisz *MIESZKANIE* w komentarzu","od":0.8,"do":"koniec"}: mała pigułka przez całą rolkę
     const d = document.createElement("div"); d.className = "el baner";
     d.innerHTML = `<div class="pig"><span class="kr"><svg class="ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></span><span>${akcenty(el.tekst || "")}</span></div>`;
@@ -638,7 +666,8 @@ window.zaladuj = function (os) {
     scena.appendChild(o.d); elementy.push(o);
   }
   if (os.napisy && os.napisy.length) { const o = napisy(os.napisy, os.styl_napisow); scena.appendChild(o.d); elementy.push(o); }
-  return document.fonts.ready.then(() => {
+  const obrazy = [...document.images].map(im => im.decode().catch(() => {}));  // kadry orbity muszą być gotowe przed pierwszym zrzutem
+  return Promise.all([document.fonts.ready, ...obrazy]).then(() => {
     document.querySelectorAll("[data-srodek]").forEach(d => { d.style.left = (540 - d.offsetWidth / 2) + "px"; });
     return true;
   });
