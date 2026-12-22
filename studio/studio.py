@@ -1457,6 +1457,9 @@ def pisz_skrypt(sid):
     try:
         wiedza = (SILNIK / "wiedza" / "skrypty_rolek.md").read_text(encoding="utf-8") if SILNIK and (SILNIK / "wiedza" / "skrypty_rolek.md").exists() else ""
         lekcje = (SILNIK / "lekcje.md").read_text(encoding="utf-8")[-4000:] if SILNIK and (SILNIK / "lekcje.md").exists() else "brak"
+        pom_p = repo() / "pomysly_na_rolki.md" if repo() else None  # notatnik pomysłów Mateusza (sam dopisuje)
+        if pom_p and pom_p.exists():
+            lekcje += "\n\nPOMYSŁY MATEUSZA NA FORMATY (proponuj, gdy pasują do tematu; liczby tylko jego):\n" + pom_p.read_text(encoding="utf-8")[-3000:]
         w = czytaj(INSP / "wzory.json", {}) or {}
         wzory = json.dumps({x: w.get(x) for x in ("podsumowanie", "wzory", "hooki_do_uzycia", "dlugosc", "cta", "formaty", "unikaj")}, ensure_ascii=False) if w.get("podsumowanie") else "brak (baza jeszcze pusta)"
         remake = ""
