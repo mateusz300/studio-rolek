@@ -51,3 +51,7 @@ Tylko te, które podał Mateusz. Nigdy nie zgaduj ceny, metrażu, czynszu ani ad
 ## 7. Diagnoza słabej rolki (kolejność)
 oryginalność → hook (ilu przewinęło w 3 s) → środek (gdzie spada oglądalność) → czy temat jest jasny dla obcego
 (zasięg poza obserwującymi) → udostępnienia → dźwięk → podpis. Do tego potrzebne liczby ze Statystyk Instagrama.
+
+## 8. Formaty z kartami (orbita / siatka z B-rollu)
+- „Sprzedane w tym roku” (Mateusz: „bardzo dobre”, 22.12): siatka 3×3 z mieszkań, które Mateusz NAPRAWDĘ sprzedał (źródło kart: osobny folder, np. broll\mieszkania\_sprzedane albo wybrane oferty). Służy jako dowód skuteczności, np. na otwarcie rolki o sprzedaży albo przy CTA „Chcesz sprzedać szybko? Napisz SPRZEDAM”. Bez dopisanych liczb, cen ani terminów, których Mateusz nie podał.
+- Krąg kart najwyżej w co 3.–4. rolce; siatka tam, gdzie coś porównujesz.
