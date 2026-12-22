@@ -1181,11 +1181,16 @@ def karty_orbity(n=6, zrodlo="mieszkania"):
     kl = [k for k in indeks_broll().values() if (k["plik"].startswith(zrodlo + "/")) and (b / "_sr" / k.get("podglad", "-")).exists()
           and (k.get("drgania") or 0) <= 3.8 and (k.get("drgania_max") or 0) <= 15 and "nieostre" not in (k.get("uwagi") or [])]
     kl.sort(key=lambda k: -((k.get("ladnosc") or 5) + (k.get("ocena_tech") or 50) / 20))
-    wyb, pom = [], set()
-    for k in kl:
-        if k.get("pomieszczenie") not in pom or k.get("pomieszczenie") in (None, "inne"):
-            wyb.append(k); pom.add(k.get("pomieszczenie"))
-    for k in kl:
+    wyb, pom, kat = [], set(), set()
+    for k in kl:  # najpierw po jednym klipie z każdego folderu (np. „Sprzedane 2026”: jedna karta = jedno sprzedane mieszkanie)
+        d_ = k["plik"].rsplit("/", 1)[0]
+        if d_ not in kat:
+            wyb.append(k); kat.add(d_); pom.add(k.get("pomieszczenie"))
+    if len(kat) < 4:  # jedno-trzy mieszkania: dobieramy różne pomieszczenia
+        for k in kl:
+            if k not in wyb and (k.get("pomieszczenie") not in pom or k.get("pomieszczenie") in (None, "inne")):
+                wyb.append(k); pom.add(k.get("pomieszczenie"))
+    for k in kl if len(kat) < 4 else []:  # od 4 mieszkań: tyle kart, ile mieszkań (5 sprzedanych to 5 kart, bez dopychania)
         if len(wyb) >= n:
             break
         if k not in wyb:
