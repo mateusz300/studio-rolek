@@ -312,7 +312,7 @@ def main():
         except (SystemExit, Exception): return 0.0
     KOLEJ = ["gora_lewo", "gora_prawo", "gora_srodek"]
     ostatnie, k_m = None, 0
-    for e in sorted((e for e in R.get("elementy", []) if e.get("typ") in ("naklejka", "karta_info", "emoji")),
+    for e in sorted((e for e in R.get("elementy", []) if e.get("typ") in ("naklejka", "karta_info", "emoji", "przelaczniki", "karta_licznik")),
                     key=lambda e: czas_lub_0(e.get("od", 0))):
         if e.get("miejsce") or e.get("x") is not None or e.get("top") is not None or R.get("typ") == "spacer":
             ostatnie = e.get("miejsce"); continue

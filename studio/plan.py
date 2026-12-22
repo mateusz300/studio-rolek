@@ -533,13 +533,14 @@ def plan_ekranow(m, uj, slowa):
         plansze.append(("Parametry", lambda a, b: [el(typ="parametry", od=z(a + 0.2), do=z(min(b, a + 4.5)), karty=[{"wartosc": str(w), "etykieta": e} for w, e in karty])],
                         "Karty z metrażem, pokojami i piętrem wjeżdżają po kolei.", "Liczby to pierwsze, o co pytają kupujący."))
     if atuty:
-        plansze.append(("Atuty", lambda a, b: [el(typ="lista", od=z(a + 0.2), do=z(b), tytul="Co tu jest", podswietl_aktualny=True,
-                                                 punkty=[{"tekst": t, "ikona": ikona(t), "od": z(a + 0.3 + k * max(0.6, (b - a - 0.6) / max(1, len(atuty))))} for k, t in enumerate(atuty[:4])])],
-                        "Lista atutów z ikonami, każdy punkt wchodzi po kolei.", "Konkrety zatrzymują, lista porządkuje."))
+        plansze.append(("Atuty", lambda a, b: [el(typ="przelaczniki", od=z(a + 0.2), do=z(b), tytul="W cenie", miejsce="bok_lewo",
+                                                 punkty=[{"tekst": t, "od": z(a + 0.7 + k * max(0.55, (b - a - 1.0) / max(1, len(atuty))))} for k, t in enumerate(atuty[:4])])],
+                        "Karta jak w iPhonie: atuty z przełącznikami, które włączają się po kolei, gdy o nich mówisz.", "Konkrety zatrzymują, a przełączniki czyta się w ułamek sekundy."))
     if o.get("cena"):
-        plansze.append(("Cena", lambda a, b: [el(typ="cena", od=z(a + 0.2), do=z(min(b, a + 4)), kwota=kwota(o["cena"]),
-                                                dopisek=(f"ok. *{round(kwota(o['cena']) / float(re.sub(r'[^0-9.,]', '', str(o['metraz'])).replace(',', '.'))):,} zł/m²*".replace(",", " ") if o.get("metraz") and re.search(r"\d", str(o["metraz"])) else ""))],
-                        "Licznik ceny z uderzeniem w dźwięku.", "Numer popisowy: liczba, którą widz zapamięta."))
+        plansze.append(("Cena", lambda a, b: [el(typ="karta_licznik", od=z(a + 0.2), do=z(min(b, a + 4)), etykieta="Cena", wartosc=kwota(o["cena"]), jednostka="zł",
+                                                miejsce="gora_prawo",
+                                                podpis=(f"ok. *{round(kwota(o['cena']) / float(re.sub(r'[^0-9.,]', '', str(o['metraz'])).replace(',', '.'))):,} zł/m²*".replace(",", " ") if o.get("metraz") and re.search(r"\d", str(o["metraz"])) else ""))],
+                        "Karta z matowego szkła nad Tobą, cena odlicza się od zera.", "Numer popisowy: liczba, którą widz zapamięta."))
     if not plansze and m["scenariusz"].get("sceny"):
         for s in m["scenariusz"]["sceny"][1:4]:
             if s.get("ekran"):
@@ -580,6 +581,9 @@ def plan_ekranow(m, uj, slowa):
                   "dlaczego": "Jedno działanie na końcu.", "kadr": "stopklatka",
                   "elementy": [el(typ="cta", od=z(cta_od), do="koniec", tekst=cta, podtekst=o.get("cta_podtekst") or "Wyślę plan i szczegóły")]})
     globalne = [el(typ="pasek_postepu", od=0, do="koniec")]
+    slowo_cta = re.search(r"\*([^*]+)\*", cta)
+    if slowo_cta:  # mały baner przez całą rolkę: „Napisz SŁOWO w komentarzu” (wzór @edita.visuals, komentarze nakręcają zasięg)
+        globalne.append(el(typ="baner_cta", od=z(hook_do + 0.3), do=z(cta_od), tekst=f"Napisz *{slowo_cta.group(1)}* w komentarzu"))
     if o.get("lokalizacja"):
         globalne.append(el(typ="etykieta", od=z(hook_do + 0.1), do=z(min(cta_od, hook_do + 3.2)), tekst=o["lokalizacja"], ikona="map-pin", top=330))
     pomysl = ("Mówisz do kamery, a obraz żyje co 1,5–3 s: przybliżenia na cięciach, plansze z liczbami oferty, napisy po 1–2 słowa. "
@@ -716,7 +720,10 @@ Obecny plan: {plan}
 Typy elementów silnika: hook(tekst,podtekst), etykieta(tekst,opis,ikona), parametry(karty:[{{wartosc,etykieta}}]), cena(kwota,dopisek),
 cta(tekst,podtekst), znak, winieta(pozycja,sila), duzy(tekst z | między liniami, nad, rozmiar, top, warstwa:"za", jasne_linie),
 naklejka(tekst,ikona,x,top), karta_info(tytul,opis,ikona,top,obrot), wyszukiwarka(tekst), lista(tytul,punkty:[{{tekst,od,ikona}}],podswietl_aktualny),
-slowo(tekst,podpis), pasek_postepu, emoji(emoji,x,top,rozmiar: samo animowane emoji).
+slowo(tekst,podpis), pasek_postepu, emoji(emoji,x,top,rozmiar: samo animowane emoji),
+baner_cta(tekst: mała pigułka na dole przez całą rolkę, np. "Napisz *MIESZKANIE* w komentarzu"; top domyślnie 1470, pod napisami),
+przelaczniki(tytul, punkty:[{{tekst,od}}], miejsce: karta jak w iPhonie, przełączniki włączają się po kolei; do atutów typu balkon, garaż, winda),
+karta_licznik(etykieta, wartosc: liczba, jednostka, wykres: [liczby do wykresu liniowego, opcjonalnie], podpis, miejsce: karta z matowego szkła, liczba odlicza się od zera).
 Animacje: naklejka, karta_info i etykieta mogą mieć pole "emoji" zamiast "ikona" (animowane emoji, żywsze niż ikona; ikony Lucide też same się rysują).
 Emoji: tylko nazwy z listy „Dostępne emoji” na końcu zasad (jest ich ponad 150: dom, pieniadze, wzrost, spadek, umowa, podpis, klodka, lupa, przeprowadzka, slonce, kawa, szampan, puchar, zachwyt, szok, mysli, nie, tak, uwaga...).
 Własne animacje nieruchomości (pole "animacja" zamiast "emoji"/"ikona" w naklejce i karcie_info, albo plansza typ "animacja"):

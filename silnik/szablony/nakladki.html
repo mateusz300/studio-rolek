@@ -177,6 +177,30 @@
 
   .cena .kw, .naklejka .tx, .karty .w, .karta .w { text-transform: none !important; }
   .duzy .w { text-shadow: 0 6px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.25); }
+
+  /* Wzór @edita.visuals (22.12): stały baner CTA, lista cech z przełącznikami iOS, karta „matowe szkło” z licznikiem i wykresem */
+  .baner { left: 0; right: 0; top: 1470px; display: flex; justify-content: center; }
+  .baner .pig { display: flex; align-items: center; gap: 16px; background: rgba(22,22,20,.86); color: #fff; border-radius: 999px; padding: 14px 30px 14px 16px;
+    font: 700 30px/1 var(--f-tekst); box-shadow: 0 12px 30px rgba(0,0,0,.3); white-space: nowrap; }
+  .baner .kr { width: 46px; height: 46px; border-radius: 50%; background: var(--akcent); color: var(--ciemny); display: grid; place-items: center; }
+  .baner .kr svg { width: 26px; height: 26px; }
+  .baner .ak { color: var(--akcent); font-family: var(--f-nag); font-style: normal; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  .przel { left: 60px; top: 640px; width: 470px; background: rgba(250,248,244,.94); color: #1C1C1A; border-radius: 34px; padding: 18px 30px 14px;
+    box-shadow: 0 30px 70px rgba(0,0,0,.35); font-family: var(--f-tekst); }
+  .przel .tyt { font: 700 24px/1 var(--f-tekst); text-transform: uppercase; letter-spacing: .14em; color: #8A8273; margin: 8px 0 10px; }
+  .przel .wr { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 0; border-top: 1.5px solid rgba(0,0,0,.08); }
+  .przel .wr:first-of-type { border-top: 0; }
+  .przel .tx { font: 800 42px/1.1 var(--f-nag); text-transform: none; }
+  .przel .sw { flex: none; width: 104px; height: 62px; border-radius: 31px; background: #D9D5CD; position: relative; }
+  .przel .sw i { position: absolute; top: 5px; left: 5px; width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.25); }
+  .szklo { left: 440px; top: 300px; width: 500px; border-radius: 34px; padding: 28px 34px 26px; color: #fff;
+    background: linear-gradient(145deg, rgba(255,255,255,.34), rgba(255,255,255,.12)); border: 2px solid rgba(255,255,255,.45);
+    box-shadow: 0 30px 70px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.5); }
+  .szklo .e { font: 700 26px/1 var(--f-tekst); text-transform: uppercase; letter-spacing: .14em; opacity: .9; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+  .szklo .w { font: 800 92px/1.05 var(--f-nag); margin-top: 12px; white-space: nowrap; letter-spacing: -.02em; text-shadow: 0 3px 18px rgba(0,0,0,.35); }
+  .szklo .w small { font-size: .45em; margin-left: 10px; letter-spacing: 0; }
+  .szklo svg { display: block; width: 100%; height: 150px; margin-top: 16px; overflow: visible; }
+  .szklo .pod { font: 600 26px/1.2 var(--f-tekst); margin-top: 10px; opacity: .9; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
 </style>
 </head>
 <body>
@@ -246,6 +270,54 @@ function rysowanaIkona(kontener) {
 }
 
 const TYPY = {
+  baner_cta(el) {  // {"typ":"baner_cta","tekst":"Napisz *MIESZKANIE* w komentarzu","od":0.8,"do":"koniec"}: mała pigułka przez całą rolkę
+    const d = document.createElement("div"); d.className = "el baner";
+    d.innerHTML = `<div class="pig"><span class="kr"><svg class="ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></span><span>${akcenty(el.tekst || "")}</span></div>`;
+    const pig = d.firstChild;
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.5, 0.3); d.style.opacity = s.widoczny ? s.p : 0;
+      const p = easeBack((t - el.od) / 0.55), puls = 1 + 0.035 * Math.max(0, Math.sin((t - el.od) * Math.PI / 2.5) ** 16);
+      pig.style.transform = `translateY(${(1 - p) * 60}px) scale(${puls})`;
+    } };
+  },
+  przelaczniki(el) {  // {"typ":"przelaczniki","tytul":"W cenie","punkty":["Balkon","Garaż","Winda"],"miejsce":"bok_lewo"}: przełączniki włączają się po kolei
+    const d = document.createElement("div"); d.className = "el przel";
+    d.innerHTML = (el.tytul ? `<div class="tyt">${esc(el.tytul)}</div>` : "") + el.punkty.map(p => `<div class="wr"><span class="tx">${akcenty(p.tekst ?? p)}</span><span class="sw"><i></i></span></div>`).join("");
+    const wr = [...d.querySelectorAll(".wr")], M = miejsce(el, d);
+    const czasy = el.punkty.map((p, i) => typeof p === "object" && p.od != null ? p.od : el.od + 0.55 + i * (el.odstep ?? 0.55));
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.45, 0.3); d.style.opacity = s.widoczny ? s.pOut : 0;
+      if (!s.widoczny) return;
+      const p = easeBack((t - el.od) / 0.5);
+      d.style.transform = `translateX(${(1 - p) * (M.kier || -1) * 320}px) rotate(${(1 - p) * -6}deg) scale(${M.skala || 1})`;
+      wr.forEach((w, i) => { const q = easeBack((t - czasy[i]) / 0.28), sw = w.querySelector(".sw");
+        sw.style.background = q > 0.5 ? "#34C759" : "#D9D5CD"; sw.firstChild.style.transform = `translateX(${ogr(q, 0, 1.1) * 42}px)`;
+        w.style.opacity = 0.55 + 0.45 * ogr(q * 2); });
+    } };
+  },
+  karta_licznik(el) {  // {"typ":"karta_licznik","etykieta":"Cena","wartosc":890000,"jednostka":"zł","wykres":[1,1.08,1.2,1.35],"podpis":"+35% od 2020","miejsce":"gora_prawo"}
+    const d = document.createElement("div"); d.className = "el szklo";
+    const W = 432, H = 150, w = el.wykres && el.wykres.length > 1 ? el.wykres : null;
+    let sciezka = "";
+    if (w) { const lo = Math.min(...w), hi = Math.max(...w), r = hi - lo || 1;
+      sciezka = w.map((v, i) => `${i ? "L" : "M"}${(i / (w.length - 1) * W).toFixed(1)} ${(H - 10 - (v - lo) / r * (H - 30)).toFixed(1)}`).join(" "); }
+    d.innerHTML = `<div class="e">${esc(el.etykieta || "")}</div><div class="w"><span></span>${el.jednostka ? `<small>${esc(el.jednostka)}</small>` : ""}</div>`
+      + (w ? `<svg viewBox="0 0 ${W} ${H}"><path d="${sciezka} L${W} ${H} L0 ${H} Z" fill="rgba(255,255,255,.16)"/><path class="l" d="${sciezka}" fill="none" stroke="var(--akcent)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/><circle r="10" fill="#fff"/></svg>` : "")
+      + (el.podpis ? `<div class="pod">${akcenty(el.podpis)}</div>` : "");
+    const liczba = d.querySelector(".w span"), lin = d.querySelector("path.l"), kol = d.querySelector("circle"), pole = d.querySelector("svg path"), pod = d.querySelector(".pod");
+    const M = miejsce(el, d), dz = el.miejsca_po_przecinku ?? 0;
+    return { d, rysuj(t) {
+      const s = wejscie(el, t, 0.45, 0.3); d.style.opacity = s.widoczny ? s.pOut : 0;
+      if (!s.widoczny) return;
+      const p = easeBack((t - el.od) / 0.5);
+      d.style.transform = `translateY(${(1 - p) * 120 + Math.sin((t - el.od) * 1.5) * 5}px) scale(${(0.85 + 0.15 * p) * (M.skala || 1)})`;
+      const q = easeOut((t - el.od - 0.2) / (el.czas_licznika ?? 1.4)), v = (el.od_wartosci ?? 0) + (el.wartosc - (el.od_wartosci ?? 0)) * q;
+      liczba.textContent = dz ? v.toFixed(dz).replace(".", ",") : tysiace(v);
+      if (lin) { lin.style.strokeDashoffset = String(1 - q); const pt = lin.getPointAtLength(lin.getTotalLength() * q);
+        kol.setAttribute("cx", pt.x); kol.setAttribute("cy", pt.y); pole.style.opacity = q; }
+      if (pod) { const r = easeOut((t - el.od - 1.2) / 0.4); pod.style.opacity = r; }
+    } };
+  },
   logo_lux(el, M) {  // {"typ":"logo_lux","od":0.2,"do":4.5,"top":1400}: nazwa marki + mały podpis, wyłania się z rozmycia
     const d = document.createElement("div"); d.className = "el lux logo_lux"; d.style.top = (el.top ?? 1400) + "px";
     d.innerHTML = `<b>${esc(el.tekst || M.nazwa || "")}</b>${(el.podpis ?? M.podpis) ? `<small>${esc(el.podpis ?? M.podpis)}</small>` : ""}`;
