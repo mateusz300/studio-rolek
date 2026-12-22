@@ -983,6 +983,8 @@ class H(BaseHTTPRequestHandler):
             return self._json(koszty())
         if sc == "/api/inspiracje":
             return self._json(lista_inspiracji())
+        if sc == "/api/skrypty":
+            return self._json(lista_skryptow())
         if sc == "/api/broll":
             return self._json(stan_broll())
         if sc.startswith("/broll/"):
@@ -1021,6 +1023,10 @@ class H(BaseHTTPRequestHandler):
                 return self._json(utworz(d))
             if u.path == "/api/inspiracje":
                 return self._json(dodaj_inspiracje(d))
+            if u.path == "/api/skrypty":
+                return self._json(nowy_skrypt(d))
+            if m_ := re.fullmatch(r"/api/skrypty/([\w-]+)/usun", u.path):
+                return self._json(usun_skrypt(m_.group(1)))
             if u.path == "/api/broll/skanuj":
                 return self._json(start_skanu_broll(d))
             if u.path == "/api/broll/otworz":
@@ -1346,6 +1352,113 @@ def licz_wzory(firma, model):
         zapisz_json(INSP / "wzory.json", dict(stare, stan="blad", blad=str(ex)[:400]))
 
 
+# ---------------------------------------------------------------- Skrypty: generator skryptów rolek (wiedza + wzory z Inspiracji + Twoje lekcje)
+SKRYPTY = DANE.parent / "skrypty"
+SKRYPTY.mkdir(parents=True, exist_ok=True)
+
+RODZAJE_SKRYPTU = {"kamera": "Ty w kadrze, mówisz do kamery", "spacer": "spacer po mieszkaniu z Twoim głosem z offu",
+                   "prezentacja": "prezentacja bez mowy: same ujęcia, muzyka i tekst na ekranie", "porada": "porada rynkowa, Ty w kadrze"}
+
+PROMPT_SKRYPT = """Jesteś scenarzystą rolek na Instagram dla Mateusza, agenta nieruchomości z Warszawy. Piszesz po polsku, naturalnie, tak jak mówi się do kamery (krótkie zdania, bez urzędowego stylu, bez anglicyzmów marketingowych).
+
+ZASADY PISANIA (stosuj je, ale nie cytuj):
+{wiedza}
+
+ZASADY Z POPRAWEK MATEUSZA (lekcje):
+{lekcje}
+
+WZORY Z BAZY INSPIRACJI (prawdziwe rolki z branży z liczbami; jeśli są, mają pierwszeństwo przed ogólnymi zasadami):
+{wzory}
+{remake}
+ZADANIE:
+Rodzaj rolki: {rodzaj}
+Długość: ok. {dlugosc} s
+Temat albo oferta: {temat}
+Dane oferty od Mateusza (używaj tylko tych liczb, niczego nie dopisuj): {oferta}
+
+Odpowiedz WYŁĄCZNIE JSON-em:
+{{"hooki": [{{"archetyp": "śledczy|kontrarianin|magik|eksperymentator|nauczyciel|wróżbita", "obraz": "co widać w 1. klatce", "mowa": "zdanie 5-10 słów (przy prezentacji bez mowy: pusto)", "tekst": "3-7 słów na ekranie", "ocena": 1-10, "uwaga": "mocna strona albo ryzyko, 1 zdanie"}}],
+ "wybrany": 0,
+ "skrypt": [{{"czas": "0-3 s", "krok": "hook|podbicie|ponowny hook|puenta|cta", "mowa": "co mówi Mateusz", "tekst": "tekst na ekranie", "ujecie": "co nagrać / co widać"}}],
+ "ujecia_do_nagrania": ["lista ujęć do nagrania telefonem, po kolei"],
+ "cta_rolka": "CTA w rolce", "cta_podpis": "CTA w podpisie ze słowem-kluczem",
+ "fraza_klucz": "fraza do wyszukiwania", "podpis": "gotowy podpis: 1. linia z frazą-kluczem, 2-4 krótkie linie, CTA",
+ "hashtagi": ["3-5 hashtagów"],
+ "kontrola": [{{"zasada": "nazwa zasady", "ok": true, "uwaga": "krótko"}}],
+ "brakuje": ["dane, o które trzeba dopytać Mateusza (np. cena), puste gdy nic"]}}
+Daj 6-8 hooków w co najmniej 3 archetypach, posortowanych od najlepszego; „wybrany” = indeks najlepszego, a skrypt zbuduj na nim.
+Hook w skrypcie dosłownie jak wybrany. W „kontrola” sprawdź skrypt: hook do 2 s, 3 warstwy hooka, brak otwarć z czarnej listy,
+eskalacja ale/więc, puenta dowozi obietnicę, jedno CTA, liczby tylko od Mateusza, długość."""
+
+
+def folder_skryptu(sid):
+    f = (SKRYPTY / sid).resolve()
+    if SKRYPTY.resolve() not in f.parents:
+        raise ValueError("zły skrypt")
+    return f
+
+
+def lista_skryptow():
+    out = []
+    for d in sorted(SKRYPTY.iterdir(), reverse=True):
+        s = czytaj(d / "skrypt.json") if d.is_dir() else None
+        if s:
+            out.append(s)
+    return {"skrypty": out, "rodzaje": RODZAJE_SKRYPTU, "wzory": bool((czytaj(INSP / "wzory.json", {}) or {}).get("podsumowanie"))}
+
+
+def nowy_skrypt(d):
+    temat = (d.get("temat") or "").strip()
+    if not temat:
+        raise ValueError("Wpisz temat albo opis oferty.")
+    with BLOKADA:
+        sid, i = time.strftime("%Y%m%d-%H%M%S"), 1
+        while (SKRYPTY / sid).exists():
+            i += 1; sid = time.strftime("%Y%m%d-%H%M%S") + f"-{i}"
+        (SKRYPTY / sid).mkdir()
+    s = {"id": sid, "temat": temat, "rodzaj": d.get("rodzaj") if d.get("rodzaj") in RODZAJE_SKRYPTU else "kamera",
+         "dlugosc": int(d.get("dlugosc") or 30), "oferta": (d.get("oferta") or "").strip(), "inspiracja": d.get("inspiracja") or "",
+         "firma": d.get("firma", "claude"), "model": d.get("model", ""), "stan": "pracuje", "dodano": teraz()}
+    zapisz_json(SKRYPTY / sid / "skrypt.json", s)
+    threading.Thread(target=pisz_skrypt, args=(sid,), daemon=True).start()
+    return {"ok": True, "id": sid}
+
+
+def pisz_skrypt(sid):
+    f = folder_skryptu(sid); p = f / "skrypt.json"
+    s = czytaj(p)
+    try:
+        wiedza = (SILNIK / "wiedza" / "skrypty_rolek.md").read_text(encoding="utf-8") if SILNIK and (SILNIK / "wiedza" / "skrypty_rolek.md").exists() else ""
+        lekcje = (SILNIK / "lekcje.md").read_text(encoding="utf-8")[-4000:] if SILNIK and (SILNIK / "lekcje.md").exists() else "brak"
+        w = czytaj(INSP / "wzory.json", {}) or {}
+        wzory = json.dumps({x: w.get(x) for x in ("podsumowanie", "wzory", "hooki_do_uzycia", "dlugosc", "cta", "formaty", "unikaj")}, ensure_ascii=False) if w.get("podsumowanie") else "brak (baza jeszcze pusta)"
+        remake = ""
+        if s.get("inspiracja"):
+            k = czytaj(folder_insp(s["inspiracja"]) / "karta.json") or {}
+            a, ai = k.get("analiza") or {}, k.get("ai") or {}
+            remake = ("\nWZÓR DO PRZERÓBKI (rolka, która się Mateuszowi podoba): weź jej STRUKTURĘ, rytm i typ hooka, ale napisz własne słowa "
+                      "o temacie Mateusza, bez kopiowania zdań.\n" + json.dumps({"dlugosc_s": a.get("dlugosc"), "ujec": a.get("liczba_ujec"), "sr_ujecia_s": a.get("sr_ujecia"),
+                      **{x: ai.get(x) for x in ("format", "hook_typ", "hook_tekst", "hook_obraz", "struktura", "grafiki", "cta", "dlaczego_dziala")}}, ensure_ascii=False) + "\n")
+        pr = PROMPT_SKRYPT.format(wiedza=wiedza, lekcje=lekcje, wzory=wzory, remake=remake, rodzaj=RODZAJE_SKRYPTU[s["rodzaj"]], dlugosc=s["dlugosc"],
+                                  temat=s["temat"], oferta=s.get("oferta") or "brak (nie podawaj żadnych liczb oferty)")
+        firma = s.get("firma") or "claude"
+        if not polecenie_ai(firma):
+            firma = next((x for x in FIRMY if polecenie_ai(x)), None)
+            if not firma:
+                raise RuntimeError("Brak programu AI (Claude Code, Codex albo Gemini CLI).")
+        wynik = wyciagnij_json(zapytaj_claude(None, pr, s.get("model") or "", firma, "high", katalog=f))
+        s.update(wynik=wynik, stan="gotowe", blad=None)
+    except Exception as ex:
+        traceback.print_exc()
+        s.update(stan="blad", blad=str(ex)[:400])
+    zapisz_json(p, s)
+
+
+def usun_skrypt(sid):
+    shutil.rmtree(folder_skryptu(sid), ignore_errors=True)
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------- aktualizacje (git)
 def repo():
     """Folder repozytorium (silnik/ + studio/), jeśli Studio jest z niego uruchomione."""
@@ -1649,6 +1762,10 @@ def main():
         k = czytaj(d / "karta.json") if d.is_dir() else None
         if k and k.get("stan") == "pracuje":
             zapisz_json(d / "karta.json", dict(k, stan="blad", etap=None, blad="Studio zostało zamknięte w trakcie analizy. Kliknij „Ponów”."))
+    for d in SKRYPTY.iterdir():
+        sk = czytaj(d / "skrypt.json") if d.is_dir() else None
+        if sk and sk.get("stan") == "pracuje":
+            zapisz_json(d / "skrypt.json", dict(sk, stan="blad", blad="Studio zostało zamknięte w trakcie pisania. Napisz od nowa."))
     w = czytaj(INSP / "wzory.json")
     if w and w.get("stan") == "pracuje":
         zapisz_json(INSP / "wzory.json", dict(w, stan="blad", blad="Przerwane zamknięciem Studia."))

@@ -37,6 +37,7 @@ async function trasa() {
     else if (h.startsWith("/rolka/")) await rolka(h.split("/")[2]);
     else if (h === "/style") await widokStyle();
     else if (h === "/broll") await widokBroll();
+    else if (h === "/skrypty" || h.startsWith("/skrypty/") || h.startsWith("/skrypty?")) await widokSkrypty(h.startsWith("/skrypty?") ? h.slice(8) : h.split("/")[2]);
     else if (h === "/inspiracje" || h.startsWith("/inspiracje/")) await widokInspiracje(h.split("/")[2]);
     else if (h === "/marka") await widokMarka();
     else if (h === "/koszty") await widokKoszty();
@@ -84,6 +85,13 @@ async function nowa() {
     scenariusz: { tryb: "nagranie", sceny: [] }, firma: fi.claude?.dostepny || !(fi.gpt?.dostepny || fi.gemini?.dostepny) ? "claude" : (fi.gpt?.dostepny ? "gpt" : "gemini"), model: "", effort: "medium", tryb_pracy: "kontrolne",
     pliki: { nagranie: null, ujecia: [], lektor: null, muzyka: null } };
   F.model = fi[F.firma].modele[0][0];
+  const zs = JSON.parse(sessionStorage.getItem("sr_skrypt") || "null");
+  if (zs) {  // rolka z generatora skryptów
+    sessionStorage.removeItem("sr_skrypt");
+    F.rodzaj = RODZAJE[zs.rodzaj] ? zs.rodzaj : "kamera"; F.tytul = zs.tytul || "";
+    F.scenariusz = { tryb: "mam", sceny: zs.sceny || [] };
+    const sl = /\b([A-ZĄĆĘŁŃÓŚŹŻ]{3,})\b/.exec(zs.cta || ""); if (sl) F.oferta.cta = "Napisz " + sl[1];
+  }
   const pig = (nazwa, opcje, akt) => `<div class="pigulki">${opcje.map(([v, t]) => `<button type="button" data-p="${nazwa}" data-v="${esc(v)}" class="${v === akt ? "akt" : ""}">${esc(t)}</button>`).join("")}</div>`;
   const radio = (nazwa, v, t, o, akt) => `<button type="button" class="radio ${akt ? "akt" : ""}" data-p="${nazwa}" data-v="${v}"><i></i><span><b>${t}</b><small>${o}</small></span></button>`;
   const pole = (sc, l, v, flex = "1 1 160px", ph = "") => `<label class="pole" style="flex:${flex}">${l}<input data-f="${sc}" value="${esc(v)}" placeholder="${esc(ph)}"></label>`;
@@ -702,6 +710,73 @@ function panelOkladek(m) {
       <button class="btn maly" id="okl-nowe" ${o.stan === "pracuje" ? "disabled" : ""}>${lista.length ? "Zrób okładki od nowa" : "Zrób okładki"}</button></div></div>`;
 }
 
+// ------------------------------------------------------------ skrypty: generator skryptów rolek
+async function widokSkrypty(arg) {
+  const d = await api("/api/skrypty");
+  if (arg && !arg.startsWith("?")) return widokSkryptu(d.skrypty.find(s => s.id === arg));
+  const insp = new URLSearchParams(arg || "").get("insp") || "";
+  const ins = insp ? (await api("/api/inspiracje")).karty.find(k => k.id === insp) : null;
+  const F = { rodzaj: "kamera", dlugosc: 30 };
+  const pig = (n, opc, akt) => `<div class="pigulki">${opc.map(([v, t]) => `<button type="button" data-s="${n}" data-v="${v}" class="${String(v) === String(akt) ? "akt" : ""}">${esc(t)}</button>`).join("")}</div>`;
+  const rysuj = () => {
+    app.innerHTML = `<h1>Skrypty</h1><p class="opis">Podaj temat albo ofertę. SR napisze 6–8 hooków w różnych typach, skrypt z podziałem na sekundy, listę ujęć do nagrania i podpis. Korzysta z zasad pisania hooków, Twoich lekcji i wzorów z Inspiracji${d.wzory ? "" : " (gdy je policzysz)"}.</p>
+    <section class="karta sek" style="margin-top:18px">
+    ${ins ? `<div class="decyzja"><b>Przeróbka rolki:</b> ${esc(ins.ai?.hook_tekst || ins.ai?.temat || ins.zrodlo)}. SR weźmie jej strukturę i rytm, ale napisze Twoje słowa.</div>` : ""}
+    <label class="pole">Temat albo oferta<textarea id="s-temat" rows="3" placeholder="np. 3 pokoje na Mokotowie z dużym balkonem, rodzina z dzieckiem; albo: dlaczego nie kupować mieszkania na parterze"></textarea></label>
+    <label class="pole">Liczby oferty (tylko prawdziwe, opcjonalnie)<input id="s-oferta" placeholder="np. 62 m², 3 pokoje, 4 piętro, 1 150 000 zł, Mokotów, balkon 12 m²"></label>
+    <div class="pole">Rodzaj rolki${pig("rodzaj", Object.entries(d.rodzaje).map(([k]) => [k, RODZAJE[k] || k]), F.rodzaj)}</div>
+    <div class="pole">Długość${pig("dlugosc", [[15, "ok. 15 s"], [30, "ok. 30 s"], [45, "ok. 45 s"]], F.dlugosc)}</div>
+    <button class="btn glowny" id="s-pisz">Napisz skrypt</button></section>
+    <div class="siatka" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">${d.skrypty.map(s => `<a class="karta kafel" href="#/skrypty/${s.id}"><div class="tr">
+      <small>${esc(RODZAJE[s.rodzaj] || s.rodzaj)} · ${s.dlugosc} s · ${esc((s.dodano || "").slice(0, 16))}</small>
+      <b>${esc(s.stan === "gotowe" ? (s.wynik?.hooki?.[s.wynik.wybrany || 0]?.tekst || s.temat) : s.temat)}</b>
+      <small>${s.stan === "pracuje" ? "Piszę..." : s.stan === "blad" ? "Błąd: " + esc(s.blad) : esc(s.temat.slice(0, 90))}</small></div></a>`).join("") || `<div class="pusto">Jeszcze nie ma skryptów.</div>`}</div>`;
+    $$("[data-s]").forEach(b => b.onclick = () => { const t = $("#s-temat").value, o = $("#s-oferta").value; F[b.dataset.s] = b.dataset.v; rysuj(); $("#s-temat").value = t; $("#s-oferta").value = o; });
+    $("#s-pisz").onclick = async () => {
+      const b = $("#s-pisz"); b.disabled = true;
+      try { const r = await api("/api/skrypty", { method: "POST", body: { temat: $("#s-temat").value, oferta: $("#s-oferta").value, rodzaj: F.rodzaj, dlugosc: +F.dlugosc, inspiracja: insp } }); location.hash = `#/skrypty/${r.id}`; }
+      catch (e) { toast(e.message); b.disabled = false; }
+    };
+    if (d.skrypty.some(s => s.stan === "pracuje")) timer = setInterval(async () => { if (document.activeElement?.tagName === "TEXTAREA" || document.activeElement?.tagName === "INPUT") return; const n = await api("/api/skrypty").catch(() => null); if (n && !n.skrypty.some(s => s.stan === "pracuje")) { clearInterval(timer); widokSkrypty(arg); } }, 5000);
+  };
+  rysuj();
+}
+
+function widokSkryptu(s) {
+  if (!s) { app.innerHTML = `<h1>Nie ma takiego skryptu</h1><a href="#/skrypty">Wróć</a>`; return; }
+  const w = s.wynik || {};
+  let wyb = w.wybrany || 0;
+  const rysuj = () => {
+    app.innerHTML = `<a class="wstecz" href="#/skrypty">← Skrypty</a><h1>${esc(s.temat.slice(0, 80))}</h1>
+    <p class="maly-tekst">${esc(RODZAJE[s.rodzaj] || s.rodzaj)} · ok. ${s.dlugosc} s${s.oferta ? " · " + esc(s.oferta) : ""}</p>
+    ${s.stan === "pracuje" ? `<p class="maly-tekst"><span class="krecik" style="display:inline-block;width:14px;height:14px;vertical-align:middle"></span> Piszę hooki i skrypt, to trwa 1–2 minuty...</p>` : ""}
+    ${s.stan === "blad" ? `<p class="blad">${esc(s.blad)}</p>` : ""}
+    ${s.wynik ? `${(w.brakuje || []).length ? `<div class="decyzja"><b>Do uzupełnienia:</b> ${esc(w.brakuje.join(", "))}</div>` : ""}
+    <section class="karta sek"><h2>Hooki <span class="dop">kliknij, żeby wybrać</span></h2>
+    ${(w.hooki || []).map((h, i) => `<button type="button" class="radio ${i === wyb ? "akt" : ""}" data-h="${i}" style="flex:0 0 auto"><i></i><span><b>${esc(h.tekst)}</b>
+      <small>${h.mowa ? "„" + esc(h.mowa) + "” · " : ""}${esc(h.archetyp)} · ${h.ocena}/10<br>Obraz: ${esc(h.obraz)}. ${esc(h.uwaga || "")}</small></span></button>`).join("")}
+    ${wyb !== (w.wybrany || 0) ? `<p class="maly-tekst">Skrypt poniżej jest napisany pod hook ${(w.wybrany || 0) + 1}. Przy zakładaniu rolki pierwsza scena dostanie wybrany hook.</p>` : ""}</section>
+    <section class="karta sek" style="overflow-x:auto"><h2>Skrypt</h2><table class="t"><thead><tr><th scope="col" style="width:12%">Czas</th><th scope="col" style="width:34%">Mówisz</th><th scope="col" style="width:22%">Tekst na ekranie</th><th scope="col" style="width:32%">Ujęcie</th></tr></thead>
+    <tbody>${(w.skrypt || []).map(k => `<tr><td><b>${esc(k.czas)}</b><br><small>${esc(k.krok || "")}</small></td><td>${esc(k.mowa)}</td><td>${esc(k.tekst)}</td><td class="maly-tekst">${esc(k.ujecie)}</td></tr>`).join("")}</tbody></table>
+    <div class="wiersz" style="margin-top:10px"><button class="btn glowny" id="s-rolka">Załóż rolkę z tym skryptem</button><button class="btn" id="s-kopiuj">Kopiuj tekst do czytania</button></div></section>
+    <div class="dwie"><div class="lewa"><section class="karta sek"><h2>Ujęcia do nagrania</h2>${lista(w.ujecia_do_nagrania)}</section>
+    <section class="karta sek"><h2>Podpis</h2><p style="white-space:pre-wrap;margin:0">${esc(w.podpis)}</p><p class="maly-tekst">${esc((w.hashtagi || []).join(" "))}</p>
+    <div class="liczby"><div><span>CTA w rolce</span><b>${esc(w.cta_rolka)}</b></div><div><span>CTA w podpisie</span><b>${esc(w.cta_podpis)}</b></div><div><span>Fraza-klucz</span><b>${esc(w.fraza_klucz)}</b></div></div></section></div>
+    <div class="prawa" style="position:static"><section class="karta sek"><h2>Kontrola</h2><div class="kontrola">${(w.kontrola || []).map(k => `<div><span><b>${esc(k.zasada)}</b><br><span class="maly-tekst">${esc(k.uwaga || "")}</span></span><span class="${k.ok ? "ok" : "nie"}">${k.ok ? "✓" : "do poprawy"}</span></div>`).join("")}</div></section></div></div>` : ""}
+    <div class="wiersz"><button class="btn" id="s-usun">Usuń skrypt</button></div>`;
+    $$("[data-h]").forEach(b => b.onclick = () => { wyb = +b.dataset.h; rysuj(); });
+    const sceny = () => (w.skrypt || []).map((k, i) => ({ nazwa: k.krok || `Scena ${i + 1}`, lektor: i === 0 && w.hooki?.[wyb]?.mowa ? w.hooki[wyb].mowa : k.mowa || "", ekran: i === 0 ? w.hooki?.[wyb]?.tekst || k.tekst : k.tekst || "" }));
+    if ($("#s-rolka")) $("#s-rolka").onclick = () => {
+      sessionStorage.setItem("sr_skrypt", JSON.stringify({ rodzaj: s.rodzaj, tytul: (w.hooki?.[wyb]?.tekst || s.temat).slice(0, 60), sceny: sceny(), cta: w.cta_podpis }));
+      location.hash = "#/nowa";
+    };
+    if ($("#s-kopiuj")) $("#s-kopiuj").onclick = async () => { await navigator.clipboard.writeText(sceny().map(x => x.lektor).filter(Boolean).join("\n")).catch(() => { }); toast("Skopiowane."); };
+    $("#s-usun").onclick = async () => { await api(`/api/skrypty/${s.id}/usun`, { method: "POST", body: {} }); location.hash = "#/skrypty"; };
+  };
+  rysuj();
+  if (s.stan === "pracuje") timer = setInterval(async () => { const n = await api("/api/skrypty").catch(() => null); const t = n?.skrypty.find(x => x.id === s.id); if (t && t.stan !== "pracuje") { clearInterval(timer); widokSkryptu(t); } }, 5000);
+}
+
 // ------------------------------------------------------------ B-roll: stały folder z klipami
 const POM_N = { lazienka: "łazienka", pokoj: "pokój", ogrod: "ogród", przedpokoj: "przedpokój", zewnatrz: "na zewnątrz" };
 async function widokBroll() {
@@ -784,7 +859,7 @@ function widokInspiracji(k) {
   <section class="karta sek" style="border-color:var(--tusz)"><h2>Do wzięcia do Twoich rolek</h2>${lista(ai.do_wziecia)}</section>` : k.uwaga ? `<p class="maly-tekst">${esc(k.uwaga)}</p>` : ""}
   ${a.mowa ? `<section class="karta sek"><h2>${a.mowa_pewna ? "Co mówi" : "Słowa z dźwięku <span class=\"dop\">mogą być z piosenki</span>"}</h2><p class="maly-tekst">${esc(a.mowa)}</p></section>` : ""}
   ${a.podpis ? `<section class="karta sek"><h2>Podpis</h2><p class="maly-tekst" style="white-space:pre-wrap">${esc(a.podpis)}</p></section>` : ""}
-  <div class="wiersz"><button class="btn" id="i-ponow">Analizuj ponownie</button><button class="btn" id="i-usun">Usuń z bazy</button></div></div>
+  <div class="wiersz">${k.ai ? `<a class="btn glowny" href="#/skrypty?insp=${k.id}">Zrób z tego skrypt dla mnie</a>` : ""}<button class="btn" id="i-ponow">Analizuj ponownie</button><button class="btn" id="i-usun">Usuń z bazy</button></div></div>
   <div class="prawa" style="position:static">${a.dlugosc ? `<section class="karta sek"><h2>Rolka</h2><video src="/insp/${k.id}/rolka.mp4" controls playsinline style="width:100%;max-height:520px;background:#000;border-radius:8px"></video></section>
   <section class="karta sek"><h2>Pierwsze 2 sekundy</h2><img src="/insp/${k.id}/hook.jpg" alt="Klatki z pierwszych 2 sekund" style="width:100%"></section>
   <section class="karta sek"><h2>Ujęcia</h2><img src="/insp/${k.id}/ujecia.jpg" alt="Klatka ze środka każdego ujęcia" style="width:100%"></section>` : ""}</div></div>`;
