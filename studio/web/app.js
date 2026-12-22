@@ -36,6 +36,7 @@ async function trasa() {
     else if (h === "/nowa") await nowa();
     else if (h.startsWith("/rolka/")) await rolka(h.split("/")[2]);
     else if (h === "/style") await widokStyle();
+    else if (h === "/inspiracje" || h.startsWith("/inspiracje/")) await widokInspiracje(h.split("/")[2]);
     else if (h === "/marka") await widokMarka();
     else if (h === "/koszty") await widokKoszty();
     else if (h === "/system") await widokSystem();
@@ -698,6 +699,71 @@ function panelOkladek(m) {
       <label class="pole" style="flex:1 1 180px">Mały napis nad tytułem<input id="okl-n" value="${esc(o.nadtytul || "")}"></label>
       <label class="pole" style="flex:0 1 150px" title="Np. 3.5, 12, 20: sekundy gotowej rolki, z których wziąć kadry. Puste = wybór automatyczny.">Własne kadry [s]<input id="okl-c" placeholder="auto"></label>
       <button class="btn maly" id="okl-nowe" ${o.stan === "pracuje" ? "disabled" : ""}>${lista.length ? "Zrób okładki od nowa" : "Zrób okładki"}</button></div></div>`;
+}
+
+// ------------------------------------------------------------ inspiracje: analiza cudzych rolek i wzory viralowości
+const liczbaK = n => n == null ? "–" : n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " mln" : n >= 1e3 ? Math.round(n / 1e3) + " tys." : String(n);
+const lista = a => (a || []).length ? `<ul style="margin:4px 0 0;padding-left:18px">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "–";
+async function widokInspiracje(iid) {
+  const d = await api("/api/inspiracje");
+  if (iid) return widokInspiracji(d.karty.find(k => k.id === iid));
+  const w = d.wzory, gotowe = d.karty.filter(k => k.stan === "gotowe").length;
+  app.innerHTML = `<h1>Inspiracje</h1><p class="opis">Wklej link do rolki z branży (Instagram, TikTok, YouTube Shorts) albo ścieżkę do zapisanego pliku. SR ją pobierze, policzy cięcia i tempo, przeczyta hook i CTA, zapisze wyświetlenia i komentarze. Po kilku rolkach kliknij „Znajdź wzory”: SR porówna najlepsze z resztą i podpowie, co działa.</p>
+  <section class="karta sek" style="margin-top:18px"><div class="wiersz"><label class="pole" style="flex:3">Link albo plik<input id="i-zr" placeholder="https://www.instagram.com/reel/..."></label>
+  <label class="pole" style="flex:2">Notatka (opcjonalnie)<input id="i-not" placeholder="np. podoba mi się przejście w 3 s"></label></div>
+  <div class="wiersz"><button class="btn glowny" id="i-dodaj">Analizuj rolkę</button><span class="maly-tekst">Bez logowania Instagram pokazuje pojedyncze rolki. Gdy pobieranie się nie uda, zapisz rolkę na dysk i wklej ścieżkę.</span></div></section>
+  <section class="karta sek"><h2>Wzory, które działają <span class="dop">${gotowe} ${gotowe === 1 ? "rolka" : "rolek"} w bazie</span></h2>
+  ${w?.stan === "pracuje" ? `<p class="maly-tekst"><span class="krecik"></span> Porównuję rolki...</p>` : w?.stan === "blad" ? `<p class="blad">${esc(w.blad)}</p>` : ""}
+  ${w?.podsumowanie ? `<p style="margin:0 0 8px">${esc(w.podsumowanie)}</p>
+    <div class="liczby"><div><span>Długość i tempo</span><b>${esc(w.dlugosc)}</b></div><div><span>CTA</span><b>${esc(w.cta)}</b></div></div>
+    <b>Wzory</b>${(w.wzory || []).map(x => `<div class="maly-tekst" style="margin:4px 0"><span class="etyk">${esc(x.sila)}</span> <b style="color:var(--tusz)">${esc(x.co)}</b>. ${esc(x.dowod)}</div>`).join("")}
+    <b>Hooki do użycia</b>${lista(w.hooki_do_uzycia)}<b>Formaty do testu</b>${lista(w.formaty)}<b>Unikaj</b>${lista(w.unikaj)}
+    <div class="decyzja" style="margin-top:10px"><b>Następna rolka:</b> ${esc(w.nastepny_test)}</div><p class="maly-tekst">Policzone ${esc(w.kiedy || "")} z ${w.liczba} rolek.</p>` : `<p class="maly-tekst">Dodaj co najmniej 3 rolki, a potem kliknij przycisk.</p>`}
+  <button class="btn" id="i-wzory" ${gotowe < 3 || w?.stan === "pracuje" ? "disabled" : ""}>${w?.podsumowanie ? "Policz wzory od nowa" : "Znajdź wzory"}</button></section>
+  <div class="siatka">${d.karty.map(k => {
+    const a = k.analiza || {}, st = a.statystyki || {}, ai = k.ai || {};
+    return `<a class="karta kafel" href="#/inspiracje/${k.id}"><div class="min">${a.dlugosc ? `<img src="/insp/${k.id}/okladka.jpg" alt="">` : `<span>${k.stan === "blad" ? "błąd" : "analizuję..."}</span>`}</div>
+      <div class="tr"><small>${esc(a.autor || k.zrodlo.slice(0, 40))}</small><b>${esc(ai.hook_tekst || ai.temat || (k.stan === "pracuje" ? k.etap || "Analizuję..." : k.stan === "blad" ? k.blad : "bez opisu"))}</b>
+      <small>${st.view_count != null ? liczbaK(st.view_count) + " wyśw. · " + liczbaK(st.comment_count) + " kom. · " : ""}${a.dlugosc ? Math.round(a.dlugosc) + " s · " + a.liczba_ujec + " ujęć" : ""}${ai.ocena_hooka ? " · hook " + ai.ocena_hooka + "/10" : ""}</small></div></a>`;
+  }).join("") || `<div class="pusto">Brak rolek. Wklej pierwszy link.</div>`}</div>`;
+  $("#i-dodaj").onclick = async () => {
+    const b = $("#i-dodaj"); b.disabled = true;
+    try { await api("/api/inspiracje", { method: "POST", body: { zrodlo: $("#i-zr").value, notatka: $("#i-not").value } }); toast("Analizuję rolkę, to potrwa 1–3 minuty."); widokInspiracje(); }
+    catch (e) { toast(e.message); b.disabled = false; }
+  };
+  $("#i-zr").onkeydown = e => { if (e.key === "Enter") $("#i-dodaj").click(); };
+  $("#i-wzory").onclick = async () => { await api("/api/inspiracje/wzory", { method: "POST", body: {} }); widokInspiracje(); };
+  if (d.karty.some(k => k.stan === "pracuje") || w?.stan === "pracuje") timer = setInterval(async () => {
+    if (document.activeElement?.tagName === "INPUT") return;
+    const n = await api("/api/inspiracje").catch(() => null);
+    if (n && (!n.karty.some(k => k.stan === "pracuje") && n.wzory?.stan !== "pracuje")) { clearInterval(timer); widokInspiracje(); }
+  }, 4000);
+}
+
+function widokInspiracji(k) {
+  if (!k) { app.innerHTML = `<h1>Nie ma takiej rolki</h1><a href="#/inspiracje">Wróć</a>`; return; }
+  const a = k.analiza || {}, st = a.statystyki || {}, ai = k.ai || {};
+  const zaang = st.view_count ? (((st.like_count || 0) + (st.comment_count || 0)) / st.view_count * 100).toFixed(1).replace(".", ",") + "%" : "–";
+  app.innerHTML = `<a class="wstecz" href="#/inspiracje">← Inspiracje</a><h1>${esc(ai.temat || a.autor || "Rolka")}</h1>
+  <p class="maly-tekst">${/^https?:/.test(k.zrodlo) ? `<a href="${esc(k.zrodlo)}" target="_blank" rel="noopener">${esc(k.zrodlo)}</a>` : esc(k.zrodlo)} · ${esc(a.autor || "")} ${a.data ? "· " + esc(a.data.replace(/(\d{4})(\d\d)(\d\d)/, "$3.$2.$1")) : ""}</p>
+  ${k.stan === "blad" ? `<p class="blad">${esc(k.blad)}</p>` : ""}${k.stan === "pracuje" ? `<p class="maly-tekst"><span class="krecik"></span> ${esc(k.etap || "Analizuję...")}</p>` : ""}
+  <div class="dwie"><div class="lewa">
+  <section class="karta sek"><div class="liczby"><div><span>Wyświetlenia</span><b>${liczbaK(st.view_count)}</b></div><div><span>Polubienia</span><b>${liczbaK(st.like_count)}</b></div><div><span>Komentarze</span><b>${liczbaK(st.comment_count)}</b></div><div><span>Zaangażowanie</span><b>${zaang}</b></div>
+  <div><span>Długość</span><b>${a.dlugosc ? a.dlugosc.toFixed(1).replace(".", ",") + " s" : "–"}</b></div><div><span>Ujęć</span><b>${a.liczba_ujec ?? "–"}${a.sr_ujecia ? ` (śr. ${String(a.sr_ujecia).replace(".", ",")} s)` : ""}</b></div><div><span>Cięć w 0–2 s</span><b>${a.ciecia_2s ?? "–"}</b></div><div><span>Muzyka</span><b>${a.bpm ? Math.round(a.bpm) + " BPM" : "–"}</b></div></div></section>
+  ${k.ai ? `<section class="karta sek"><h2>Hook <span class="dop">${esc(ai.hook_typ)} · ${ai.ocena_hooka}/10</span></h2><p style="margin:0;font-size:18px;font-weight:700">${esc(ai.hook_tekst || "(bez tekstu)")}</p><p class="maly-tekst">${esc(ai.hook_obraz)}</p></section>
+  <section class="karta sek"><h2>Jak jest zrobiona</h2><p class="maly-tekst"><b>Format:</b> ${esc(ai.format)}<br><b>Przebieg:</b> ${esc(ai.struktura)}<br><b>CTA:</b> ${esc(ai.cta)}<br><b>Muzyka:</b> ${esc(ai.muzyka)}</p>
+  <b>Grafiki i efekty</b>${lista(ai.grafiki)}<b>Tekst na ekranie</b>${lista(ai.tekst_na_ekranie)}</section>
+  <section class="karta sek"><h2>Dlaczego działa</h2>${lista(ai.dlaczego_dziala)}<b>Słabe strony</b>${lista(ai.slabe_strony)}</section>
+  <section class="karta sek" style="border-color:var(--tusz)"><h2>Do wzięcia do Twoich rolek</h2>${lista(ai.do_wziecia)}</section>` : k.uwaga ? `<p class="maly-tekst">${esc(k.uwaga)}</p>` : ""}
+  ${a.mowa ? `<section class="karta sek"><h2>Co mówi</h2><p class="maly-tekst">${esc(a.mowa)}</p></section>` : ""}
+  ${a.podpis ? `<section class="karta sek"><h2>Podpis</h2><p class="maly-tekst" style="white-space:pre-wrap">${esc(a.podpis)}</p></section>` : ""}
+  <div class="wiersz"><button class="btn" id="i-ponow">Analizuj ponownie</button><button class="btn" id="i-usun">Usuń z bazy</button></div></div>
+  <div class="prawa" style="position:static">${a.dlugosc ? `<section class="karta sek"><h2>Rolka</h2><video src="/insp/${k.id}/rolka.mp4" controls playsinline style="width:100%;max-height:520px;background:#000;border-radius:8px"></video></section>
+  <section class="karta sek"><h2>Pierwsze 2 sekundy</h2><img src="/insp/${k.id}/hook.jpg" alt="Klatki z pierwszych 2 sekund" style="width:100%"></section>
+  <section class="karta sek"><h2>Ujęcia</h2><img src="/insp/${k.id}/ujecia.jpg" alt="Klatka ze środka każdego ujęcia" style="width:100%"></section>` : ""}</div></div>`;
+  $("#i-ponow").onclick = async () => { await api(`/api/inspiracje/${k.id}/ponow`, { method: "POST", body: {} }); toast("Analizuję od nowa."); location.hash = "#/inspiracje"; };
+  $("#i-usun").onclick = async () => { await api(`/api/inspiracje/${k.id}/usun`, { method: "POST", body: {} }); location.hash = "#/inspiracje"; };
+  if (k.stan === "pracuje") timer = setInterval(() => widokInspiracje(k.id), 5000);
 }
 
 // ------------------------------------------------------------ style, marka, koszty, system

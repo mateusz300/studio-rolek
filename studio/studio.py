@@ -692,13 +692,14 @@ def claude_dostepny():
     return any(polecenie_ai(f) for f in FIRMY)
 
 
-def zapytaj_claude(rid, polecenie, model, firma="claude", effort="medium", obrazy=None):
+def zapytaj_claude(rid, polecenie, model, firma="claude", effort="medium", obrazy=None, katalog=None):
     """Pyta wybrany model przez jego program w terminalu (Claude Code, Codex, Gemini CLI), na Twojej subskrypcji.
     Polecenie idzie przez standardowe wejście (długie transkrypcje nie mieszczą się w linii poleceń Windows)."""
     exe = polecenie_ai(firma)
     if not exe:
         raise RuntimeError(f"Nie znalazłem programu {FIRMY[firma]['cmd']} ({FIRMY[firma]['nazwa']}). Wybierz inną firmę albo zainstaluj go.")
-    f = folder(rid)
+    f = pathlib.Path(katalog) if katalog else folder(rid)
+    loguj = (lambda t: log(rid, t)) if not katalog else (lambda t: open(f / "log.txt", "a", encoding="utf-8").write(f"[{time.strftime('%H:%M:%S')}] {t}\n"))
     if firma == "claude":
         cmd = [exe, "-p", "--output-format", "text"] + (["--model", model] if model else [])
     elif firma == "gpt":
@@ -714,7 +715,7 @@ def zapytaj_claude(rid, polecenie, model, firma="claude", effort="medium", obraz
                 cmd[2:2] = ["-i", str(f / o)]
         else:
             polecenie = " ".join("@" + o for o in obrazy) + "\n" + polecenie
-    log(rid, f"{FIRMY[firma]['nazwa']} {model or ''}: " + polecenie[:140].replace("\n", " ") + "...")
+    loguj(f"{FIRMY[firma]['nazwa']} {model or ''}: " + polecenie[:140].replace("\n", " ") + "...")
     r = subprocess.run(cmd, input=polecenie, cwd=f, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800, **UKRYJ)
     if r.returncode:
         raise RuntimeError(f"{FIRMY[firma]['nazwa']} zakończył się błędem: " + (r.stderr or r.stdout)[-400:])
@@ -975,6 +976,11 @@ class H(BaseHTTPRequestHandler):
             return self._json({"tekst": (SILNIK / "lekcje.md").read_text(encoding="utf-8") if SILNIK else ""})
         if sc == "/api/koszty":
             return self._json(koszty())
+        if sc == "/api/inspiracje":
+            return self._json(lista_inspiracji())
+        if sc.startswith("/insp/"):
+            iid, _, reszta = sc[6:].partition("/")
+            return self._plik(bezpiecznie(folder_insp(iid), reszta))
         if m_ := re.fullmatch(r"/api/rolki/([\w-]+)", sc):
             return self._json(pelna(m_.group(1)))
         if m_ := re.fullmatch(r"/api/rolki/([\w-]+)/log", sc):
@@ -1004,6 +1010,12 @@ class H(BaseHTTPRequestHandler):
             d = self._cialo()
             if u.path == "/api/rolki":
                 return self._json(utworz(d))
+            if u.path == "/api/inspiracje":
+                return self._json(dodaj_inspiracje(d))
+            if u.path == "/api/inspiracje/wzory":
+                return self._json(start_wzorow(d))
+            if m_ := re.fullmatch(r"/api/inspiracje/([\w-]+)/(usun|ponow)", u.path):
+                return self._json(usun_inspiracje(m_.group(1)) if m_.group(2) == "usun" else analizuj_inspiracje_w_tle(m_.group(1)))
             if u.path == "/api/aktualizuj":
                 return self._json(aktualizuj())
             if m_ := re.fullmatch(r"/api/rolki/([\w-]+)/akcja", u.path):
@@ -1012,6 +1024,166 @@ class H(BaseHTTPRequestHandler):
         except Exception as ex:
             traceback.print_exc()
             self._json({"blad": str(ex)}, 400)
+
+
+# ---------------------------------------------------------------- Inspiracje: analiza cudzych rolek i wzory viralowości
+INSP = DANE.parent / "inspiracje"
+INSP.mkdir(parents=True, exist_ok=True)
+
+PROMPT_INSPIRACJA = """Jesteś analitykiem krótkich filmów (Reels/TikTok) dla agenta nieruchomości z Polski. Przeanalizuj jedną rolkę.
+Obejrzyj obrazy narzędziem Read: hook.jpg (pierwsze 2 sekundy, klatka co 0,25 s, czas w rogu) i ujecia.jpg (środek każdego ujęcia).
+Zmierzone liczby (bez AI): {liczby}
+Podpis pod rolką: {podpis}
+Co mówi lektor/osoba: {mowa}
+
+Odpowiedz WYŁĄCZNIE JSON-em, po polsku:
+{{"temat": "o czym jest rolka, 1 zdanie",
+ "format": "jeden z: oferta-spacer, ja-w-kadrze, porada, przed-po, lista, historia, trend-humor, inne",
+ "hook_tekst": "dokładny tekst na ekranie albo pierwsze zdanie w 0-2 s (pusto, gdy brak)",
+ "hook_typ": "jeden z: teza-kontrowersja, pytanie, liczba-cena, obietnica, ciekawostka, efekt-wizualny, ja-mówię, brak",
+ "hook_obraz": "co widać i co się rusza w 0-2 s",
+ "ocena_hooka": 1-10,
+ "tekst_na_ekranie": ["najważniejsze napisy po kolei"],
+ "grafiki": ["efekty i grafiki: np. licznik ceny, mapa, karty, napisy słowo po słowie, zoom, przejścia"],
+ "struktura": "przebieg w 3-5 krokach, z sekundami",
+ "cta": "wezwanie do działania (tekst i gdzie: komentarz ze słowem, link w bio, DM, brak)",
+ "muzyka": "charakter muzyki i czy cięcia są w takt",
+ "dlaczego_dziala": ["2-4 konkretne powody, odnieś się do liczb (wyświetlenia, komentarze), jeśli są"],
+ "slabe_strony": ["1-3 rzeczy do poprawy"],
+ "do_wziecia": ["2-4 rzeczy, które Mateusz może przenieść do swoich rolek (konkretnie: tekst hooka, efekt, rytm)"]}}"""
+
+PROMPT_WZORY = """Jesteś strategiem rolek nieruchomości na Instagramie. Poniżej karty {n} przeanalizowanych rolek z branży,
+posortowane od najlepszego wyniku (wynik = wyświetlenia względem obserwujących autora, gdy są; inaczej wyświetlenia; zaangażowanie = (polubienia+komentarze)/wyświetlenia).
+{karty}
+
+Znajdź, co odróżnia najlepsze rolki od reszty. Opieraj się tylko na tych danych, nie na ogólnikach. Gdy danych jest mało, powiedz to wprost.
+Odpowiedz WYŁĄCZNIE JSON-em, po polsku:
+{{"podsumowanie": "3-4 zdania",
+ "wzory": [{{"co": "wzór (np. hook z ceną w pierwszej sekundzie)", "dowod": "które rolki i jakie liczby", "sila": "mocny|średni|słaby"}}],
+ "hooki_do_uzycia": ["5-8 gotowych hooków po polsku dla agenta z Warszawy, zbudowanych na najlepszych wzorach"],
+ "dlugosc": "zalecana długość i tempo cięć z uzasadnieniem",
+ "cta": "jakie CTA działa najlepiej",
+ "formaty": ["formaty warte testu, od najlepszego"],
+ "unikaj": ["czego unikać"],
+ "nastepny_test": "jedna rolka do nagrania w tym tygodniu: temat, hook, format"}}"""
+
+
+def folder_insp(iid):
+    f = (INSP / iid).resolve()
+    if INSP.resolve() not in f.parents:
+        raise ValueError("zła inspiracja")
+    return f
+
+
+def wynik_insp(k):
+    """Liczba do porównań: wyświetlenia/obserwujący, gdy znamy obserwujących; inaczej same wyświetlenia (w tys.)."""
+    st = (k.get("analiza") or {}).get("statystyki") or {}
+    v, f = st.get("view_count"), st.get("channel_follower_count")
+    if v and f:
+        return round(v / f, 2)
+    return round(v / 1000, 1) if v else None
+
+
+def lista_inspiracji():
+    karty = []
+    for d in sorted(INSP.iterdir(), reverse=True):
+        k = czytaj(d / "karta.json") if d.is_dir() else None
+        if k:
+            k["wynik"] = wynik_insp(k)
+            karty.append(k)
+    return {"karty": karty, "wzory": czytaj(INSP / "wzory.json"), "firmy": {f: bool(polecenie_ai(f)) for f in FIRMY}}
+
+
+def dodaj_inspiracje(d):
+    zr = (d.get("zrodlo") or "").strip().strip('"')
+    if not zr:
+        raise ValueError("Wklej link do rolki albo ścieżkę do pliku.")
+    if not re.match(r"https?://", zr) and not pathlib.Path(zr).exists():
+        raise ValueError("To nie jest link ani plik, który widzę na dysku.")
+    with BLOKADA:
+        iid, i = time.strftime("%Y%m%d-%H%M%S"), 1
+        while (INSP / iid).exists():
+            i += 1; iid = time.strftime("%Y%m%d-%H%M%S") + f"-{i}"
+        f = INSP / iid; f.mkdir()
+    zapisz_json(f / "karta.json", {"id": iid, "zrodlo": zr, "stan": "pracuje", "dodano": teraz(), "notatka": d.get("notatka", ""),
+                                   "firma": d.get("firma", "claude"), "model": d.get("model", "")})
+    return analizuj_inspiracje_w_tle(iid)
+
+
+def analizuj_inspiracje_w_tle(iid):
+    threading.Thread(target=analizuj_inspiracje, args=(iid,), daemon=True).start()
+    return {"ok": True, "id": iid}
+
+
+def analizuj_inspiracje(iid):
+    f = folder_insp(iid); kp = f / "karta.json"
+    k = czytaj(kp)
+    k.update(stan="pracuje", blad=None); zapisz_json(kp, k)
+    try:
+        if not (f / "analiza.json").exists():
+            k["etap"] = "Pobieram i mierzę rolkę"; zapisz_json(kp, k)
+            r = subprocess.run([PYTHON, SILNIK / "skrypty" / "analizuj_rolke.py", k["zrodlo"], f], cwd=SILNIK, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONIOENCODING="utf-8"), **UKRYJ)
+            (f / "log.txt").write_text(r.stdout + r.stderr, encoding="utf-8")
+            if r.returncode:
+                raise RuntimeError((r.stderr.strip().splitlines() or ["analiza się nie udała"])[-1])
+        a = czytaj(f / "analiza.json"); k["analiza"] = a
+        firma = k.get("firma") or "claude"
+        if polecenie_ai(firma):
+            k["etap"] = f"{FIRMY[firma]['nazwa']} ogląda klatki"; zapisz_json(kp, k)
+            liczby = {x: a.get(x) for x in ("dlugosc", "liczba_ujec", "sr_ujecia", "ciecia_2s", "bpm", "statystyki", "autor", "data", "muzyka")}
+            pr = PROMPT_INSPIRACJA.format(liczby=json.dumps(liczby, ensure_ascii=False), podpis=(a.get("podpis") or "brak")[:1500],
+                                          mowa=(a.get("mowa") or "brak (sama muzyka)")[:3000])
+            if k.get("notatka"):
+                pr += "\nUwaga Mateusza do tej rolki: " + k["notatka"]
+            k["ai"] = wyciagnij_json(zapytaj_claude(None, pr, k.get("model") or "", firma, "medium",
+                                                    obrazy=[o for o in ("hook.jpg", "ujecia.jpg") if (f / o).exists()], katalog=f))
+        else:
+            k["ai"] = None; k["uwaga"] = "Brak programu AI: są tylko liczby, bez opisu hooka."
+        k.update(stan="gotowe", etap=None)
+    except Exception as ex:
+        traceback.print_exc()
+        k.update(stan="blad", etap=None, blad=str(ex)[:400])
+    zapisz_json(kp, k)
+
+
+def usun_inspiracje(iid):
+    shutil.rmtree(folder_insp(iid), ignore_errors=True)
+    return {"ok": True}
+
+
+def start_wzorow(d):
+    stan = czytaj(INSP / "wzory.json", {}) or {}
+    if stan.get("stan") == "pracuje":
+        return {"ok": True}
+    zapisz_json(INSP / "wzory.json", dict(stan, stan="pracuje", blad=None))
+    threading.Thread(target=licz_wzory, args=(d.get("firma", "claude"), d.get("model", "")), daemon=True).start()
+    return {"ok": True}
+
+
+def licz_wzory(firma, model):
+    stare = czytaj(INSP / "wzory.json", {}) or {}
+    try:
+        karty = [k for k in lista_inspiracji()["karty"] if k.get("stan") == "gotowe"]
+        if len(karty) < 3:
+            raise ValueError("Potrzebuję co najmniej 3 przeanalizowanych rolek.")
+        karty.sort(key=lambda k: -(k.get("wynik") or -1))
+        linie = []
+        for i, k in enumerate(karty, 1):
+            a, ai = k.get("analiza") or {}, k.get("ai") or {}
+            st = a.get("statystyki") or {}
+            v = st.get("view_count")
+            zaang = round(((st.get("like_count") or 0) + (st.get("comment_count") or 0)) / v * 100, 2) if v else None
+            linie.append(json.dumps({"nr": i, "autor": a.get("autor"), "wynik": k.get("wynik"), "wyswietlenia": v, "obserwujacy": st.get("channel_follower_count"),
+                                     "komentarze": st.get("comment_count"), "zaangazowanie_%": zaang, "dlugosc_s": a.get("dlugosc"), "ujec": a.get("liczba_ujec"),
+                                     "sr_ujecia_s": a.get("sr_ujecia"), "mowa": bool(a.get("mowa")),
+                                     **{x: ai.get(x) for x in ("format", "hook_typ", "hook_tekst", "ocena_hooka", "grafiki", "cta", "dlaczego_dziala")},
+                                     "podpis": (a.get("podpis") or "")[:200]}, ensure_ascii=False))
+        wynik = wyciagnij_json(zapytaj_claude(None, PROMPT_WZORY.format(n=len(karty), karty="\n".join(linie)), model, firma, "high", katalog=INSP))
+        zapisz_json(INSP / "wzory.json", dict(wynik, stan="gotowe", liczba=len(karty), kiedy=teraz()))
+    except Exception as ex:
+        traceback.print_exc()
+        zapisz_json(INSP / "wzory.json", dict(stare, stan="blad", blad=str(ex)[:400]))
 
 
 # ---------------------------------------------------------------- aktualizacje (git)
@@ -1313,6 +1485,13 @@ def main():
                     m["etapy"][e]["stan"] = "blad"; m["etapy"][e]["blad"] = "Studio zostało zamknięte w trakcie pracy. Kliknij „Spróbuj ponownie”."
             m["stan"] = "blad"
             zapisz_json(d / "studio.json", m)
+    for d in INSP.iterdir():  # analizy przerwane zamknięciem Studia
+        k = czytaj(d / "karta.json") if d.is_dir() else None
+        if k and k.get("stan") == "pracuje":
+            zapisz_json(d / "karta.json", dict(k, stan="blad", etap=None, blad="Studio zostało zamknięte w trakcie analizy. Kliknij „Ponów”."))
+    w = czytaj(INSP / "wzory.json")
+    if w and w.get("stan") == "pracuje":
+        zapisz_json(INSP / "wzory.json", dict(w, stan="blad", blad="Przerwane zamknięciem Studia."))
     if K.get("otworz_przegladarke") and "--bez-przegladarki" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
