@@ -82,7 +82,7 @@ async function biblioteka() {
 async function nowa() {
   const [st, fi, br] = await Promise.all([style(), firmy(), api("/api/broll").catch(() => ({ foldery: {} }))]);
   const F = { tytul: "", rodzaj: "kamera", format: "9:16", styl: "kinowy", kolor_akcent: "", oferta: { cena: "", metraz: "", pokoje: "", pietro: "", lokalizacja: "", cta: "Napisz OFERTA", atuty: ["", "", ""] },
-    scenariusz: { tryb: "nagranie", sceny: [] }, firma: fi.claude?.dostepny || !(fi.gpt?.dostepny || fi.gemini?.dostepny) ? "claude" : (fi.gpt?.dostepny ? "gpt" : "gemini"), model: "", effort: "medium", tryb_pracy: "kontrolne", orbita: "bez", karty_zrodlo: "mieszkania", karty_kadr: "auto",
+    scenariusz: { tryb: "nagranie", sceny: [] }, firma: fi.claude?.dostepny || !(fi.gpt?.dostepny || fi.gemini?.dostepny) ? "claude" : (fi.gpt?.dostepny ? "gpt" : "gemini"), model: "", effort: "medium", tryb_pracy: "kontrolne", orbita: "bez", baner_cta: "bez", karty_zrodlo: "mieszkania", karty_kadr: "auto",
     pliki: { nagranie: null, ujecia: [], lektor: null, muzyka: null } };
   F.model = fi[F.firma].modele[0][0];
   const zs = JSON.parse(sessionStorage.getItem("sr_skrypt") || "null");
@@ -113,6 +113,7 @@ async function nowa() {
     <section class="karta sek"><h2><span class="num">3</span>Styl montażu <span class="dop">${st.length} stylów · <a href="#/style">opisy</a></span></h2>
       <div class="style">${st.map(s => `<button type="button" class="styl ${s.id === F.styl ? "akt" : ""}" data-p="styl" data-v="${s.id}"><b>${esc(s.nazwa)}</b><span>${esc(s.opis)}</span><span class="etyk">${esc(s.stan)}</span></button>`).join("")}</div>
       <div class="wiersz" style="font-size:13px">Kolor akcentu <input type="color" data-f="kolor_akcent" value="${F.kolor_akcent || st.find(s => s.id === F.styl)?.akcent || "#C8A46A"}" aria-label="Kolor akcentu" style="width:44px;height:32px;border:1px solid var(--linia2);border-radius:8px;padding:2px"></div>
+      ${sp ? "" : `<div class="pole">Pasek „Napisz SŁOWO w komentarzu”${pig("baner_cta", [["bez", "Bez paska"], ["krotko", "Krótko, 2 razy po 3 s"]], F.baner_cta)}</div>`}
       ${sp ? "" : `<div class="pole">Karty z klipami po hooku (z folderu B-roll)${pig("orbita", [["bez", "Nie w tej rolce"], ["tak", "Krążą wokół mnie"], ["rzedy2", "Nade mną 2×3"], ["rzedy3", "Nade mną 3×3"]], F.orbita)}
         ${F.orbita !== "bez" ? `<label class="pole" style="margin-top:6px">Skąd klipy<select data-f="karty_zrodlo">${Object.entries(br.foldery || {}).filter(([k]) => k !== "inne").map(([k, n]) => `<option value="${esc(k)}" ${k === F.karty_zrodlo ? "selected" : ""}>${esc(k.replace("/", " / "))} (${n})</option>`).join("") || `<option value="mieszkania">mieszkania (brak klipów)</option>`}</select></label>` : ""}
         ${F.orbita.startsWith("rzedy") ? `<div class="pole" style="margin-top:6px">Twój kadr, gdy karty są nad Tobą${pig("karty_kadr", [["auto", "SR decyduje"], ["pomniejsz", "Pomniejsz mnie na dół"], ["zsun", "Zsuń mnie w dół"], ["bez", "Nie ruszaj kadru"]], F.karty_kadr)}</div>` : ""}

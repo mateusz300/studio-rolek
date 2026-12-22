@@ -593,7 +593,7 @@ def plan_ekranow(m, uj, slowa):
                   "elementy": [el(typ="cta", od=z(cta_od), do="koniec", tekst=cta, podtekst=o.get("cta_podtekst") or "Wyślę plan i szczegóły")]})
     globalne = [el(typ="pasek_postepu", od=0, do="koniec")]
     slowo_cta = re.search(r"\*([^*]+)\*", cta)
-    if slowo_cta:  # mały baner „Napisz SŁOWO w komentarzu” tylko w dwóch momentach (Mateusz 22.12: nie przez cały film, bo spycha napisy):
+    if slowo_cta and m.get("baner_cta", "bez") != "bez":  # mały baner „Napisz SŁOWO w komentarzu” tylko w dwóch momentach (Mateusz 22.12: nie przez cały film, bo spycha napisy):
         # raz na 3 s w pierwszej części rolki (po kartach) i raz przed końcówką
         tb = f"Napisz *{slowo_cta.group(1)}* w komentarzu"
         a1 = hook_do + (4.4 if m.get("orbita", "bez") != "bez" else 1.5)

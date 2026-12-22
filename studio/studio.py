@@ -224,6 +224,7 @@ def utworz(dane):
         "firma": dane.get("firma", "claude"), "model": dane.get("model", "opus"), "effort": dane.get("effort", "medium"), "tryb_pracy": dane.get("tryb_pracy", "kontrolne"),
         "orbita": dane.get("orbita") if dane.get("orbita") in ("tak", "rzedy2", "rzedy3") else "bez",
         "karty_zrodlo": dane.get("karty_zrodlo") or "mieszkania",
+        "baner_cta": dane.get("baner_cta") if dane.get("baner_cta") in ("bez", "krotko") else "bez",  # Mateusz 22.12: domyślnie bez paska CTA
         "karty_kadr": dane.get("karty_kadr") if dane.get("karty_kadr") in ("auto", "pomniejsz", "zsun", "bez") else "auto",
         "pliki": {"nagranie": None, "ujecia": [], "lektor": None, "muzyka": None},
         "etapy": {e: {"stan": "czeka"} for e in ETAPY}, "stan": "szkic", "czeka_od": None, "notatka": "", "poprawki": [], "wersje": [],
