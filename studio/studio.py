@@ -1014,6 +1014,8 @@ class H(BaseHTTPRequestHandler):
                 return self._json(dodaj_inspiracje(d))
             if u.path == "/api/inspiracje/wzory":
                 return self._json(start_wzorow(d))
+            if m_ := re.fullmatch(r"/api/inspiracje/([\w-]+)/liczby", u.path):
+                return self._json(liczby_inspiracji(m_.group(1), d))
             if m_ := re.fullmatch(r"/api/inspiracje/([\w-]+)/(usun|ponow)", u.path):
                 return self._json(usun_inspiracje(m_.group(1)) if m_.group(2) == "usun" else analizuj_inspiracje_w_tle(m_.group(1)))
             if u.path == "/api/aktualizuj":
@@ -1034,7 +1036,7 @@ PROMPT_INSPIRACJA = """Jesteś analitykiem krótkich filmów (Reels/TikTok) dla 
 Obejrzyj obrazy narzędziem Read: hook.jpg (pierwsze 2 sekundy, klatka co 0,25 s, czas w rogu) i ujecia.jpg (środek każdego ujęcia).
 Zmierzone liczby (bez AI): {liczby}
 Podpis pod rolką: {podpis}
-Co mówi lektor/osoba: {mowa}
+Słowa z dźwięku (Whisper; {pewnosc}): {mowa}
 
 Odpowiedz WYŁĄCZNIE JSON-em, po polsku:
 {{"temat": "o czym jest rolka, 1 zdanie",
@@ -1075,13 +1077,20 @@ def folder_insp(iid):
     return f
 
 
+def statystyki_insp(k):
+    """Statystyki z yt-dlp uzupełnione ręcznie (Instagram bez logowania nie podaje wyświetleń ani obserwujących)."""
+    st = dict((k.get("analiza") or {}).get("statystyki") or {})
+    st.update({x: v for x, v in (k.get("reczne") or {}).items() if v})
+    return st
+
+
 def wynik_insp(k):
-    """Liczba do porównań: wyświetlenia/obserwujący, gdy znamy obserwujących; inaczej same wyświetlenia (w tys.)."""
-    st = (k.get("analiza") or {}).get("statystyki") or {}
+    """Liczba do porównań: wyświetlenia/obserwujący, gdy znamy obserwujących; inaczej same wyświetlenia (w tys.); bez wyświetleń komentarze."""
+    st = statystyki_insp(k)
     v, f = st.get("view_count"), st.get("channel_follower_count")
     if v and f:
         return round(v / f, 2)
-    return round(v / 1000, 1) if v else None
+    return round(v / 1000, 1) if v else (st.get("comment_count") or 0) / 100 or None
 
 
 def lista_inspiracji():
@@ -1089,7 +1098,7 @@ def lista_inspiracji():
     for d in sorted(INSP.iterdir(), reverse=True):
         k = czytaj(d / "karta.json") if d.is_dir() else None
         if k:
-            k["wynik"] = wynik_insp(k)
+            k["wynik"] = wynik_insp(k); k["stat"] = statystyki_insp(k)
             karty.append(k)
     return {"karty": karty, "wzory": czytaj(INSP / "wzory.json"), "firmy": {f: bool(polecenie_ai(f)) for f in FIRMY}}
 
@@ -1131,9 +1140,11 @@ def analizuj_inspiracje(iid):
         firma = k.get("firma") or "claude"
         if polecenie_ai(firma):
             k["etap"] = f"{FIRMY[firma]['nazwa']} ogląda klatki"; zapisz_json(kp, k)
-            liczby = {x: a.get(x) for x in ("dlugosc", "liczba_ujec", "sr_ujecia", "ciecia_2s", "bpm", "statystyki", "autor", "data", "muzyka")}
+            liczby = {x: a.get(x) for x in ("dlugosc", "liczba_ujec", "sr_ujecia", "ciecia_2s", "bpm", "glosnosc_lufs", "autor", "data", "muzyka")}
+            liczby["statystyki"] = statystyki_insp(k)
             pr = PROMPT_INSPIRACJA.format(liczby=json.dumps(liczby, ensure_ascii=False), podpis=(a.get("podpis") or "brak")[:1500],
-                                          mowa=(a.get("mowa") or "brak (sama muzyka)")[:3000])
+                                          mowa=(a.get("mowa") or "brak (sama muzyka)")[:3000],
+                                          pewnosc="raczej mowa" if a.get("mowa_pewna") else "UWAGA: to może być tekst piosenki z tła, nie mowa autora")
             if k.get("notatka"):
                 pr += "\nUwaga Mateusza do tej rolki: " + k["notatka"]
             k["ai"] = wyciagnij_json(zapytaj_claude(None, pr, k.get("model") or "", firma, "medium",
@@ -1145,6 +1156,15 @@ def analizuj_inspiracje(iid):
         traceback.print_exc()
         k.update(stan="blad", etap=None, blad=str(ex)[:400])
     zapisz_json(kp, k)
+
+
+def liczby_inspiracji(iid, d):
+    kp = folder_insp(iid) / "karta.json"
+    with BLOKADA:
+        k = czytaj(kp)
+        k["reczne"] = {x: int(d[x]) for x in ("view_count", "channel_follower_count", "like_count", "comment_count") if str(d.get(x, "")).strip().isdigit()}
+        zapisz_json(kp, k)
+    return {"ok": True}
 
 
 def usun_inspiracje(iid):
@@ -1171,7 +1191,7 @@ def licz_wzory(firma, model):
         linie = []
         for i, k in enumerate(karty, 1):
             a, ai = k.get("analiza") or {}, k.get("ai") or {}
-            st = a.get("statystyki") or {}
+            st = statystyki_insp(k)
             v = st.get("view_count")
             zaang = round(((st.get("like_count") or 0) + (st.get("comment_count") or 0)) / v * 100, 2) if v else None
             linie.append(json.dumps({"nr": i, "autor": a.get("autor"), "wynik": k.get("wynik"), "wyswietlenia": v, "obserwujacy": st.get("channel_follower_count"),
