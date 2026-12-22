@@ -928,7 +928,11 @@ async function widokSystem() {
       b.textContent = "Uruchamiam Studio od nowa...";
       for (let i = 0; i < 40; i++) { await new Promise(z => setTimeout(z, 1500)); try { await api("/api/system"); location.reload(); return; } catch { } }
       toast("Studio się nie uruchomiło. Kliknij dwa razy uruchom_studio.bat.");
-    } catch (e) { toast(e.message); b.disabled = false; b.textContent = "Aktualizuj teraz"; }
+    } catch (e) {  // komunikat zostaje na ekranie (sam toast znikał po 3 s i nie było widać przyczyny)
+      toast(e.message); b.disabled = false; b.textContent = "Spróbuj ponownie";
+      let p_ = $("#akt-blad"); if (!p_) { p_ = document.createElement("p"); p_.id = "akt-blad"; p_.className = "blad"; b.after(p_); }
+      p_.textContent = "Aktualizacja się nie udała: " + e.message;
+    }
   };
 }
 

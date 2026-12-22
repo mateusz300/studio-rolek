@@ -1516,7 +1516,25 @@ def wersja(sprawdz=False):
     return w
 
 
+def log_aktualizacji(tekst):
+    try:
+        with open(TU / "aktualizacja.log", "a", encoding="utf-8") as f:
+            f.write(f"[{teraz()}] {tekst}\n")
+    except OSError:
+        pass
+
+
 def aktualizuj():
+    try:
+        w = _aktualizuj()
+        log_aktualizacji(f"OK {w.get('wersja')} zmieniono={w.get('zmieniono')} | {w.get('wyjscie', '')[-300:]}")
+        return w
+    except Exception as ex:
+        log_aktualizacji("BŁĄD " + str(ex))
+        raise
+
+
+def _aktualizuj():
     if any(meta(d.name).get("stan") == "pracuje" for d in DANE.iterdir() if (d / "studio.json").exists()):
         raise RuntimeError("Automat pracuje nad rolką. Zaktualizuj, gdy skończy.")
     przed = wersja().get("commit")
